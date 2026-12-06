@@ -108,3 +108,54 @@ export function formatReport(r: CheckReport): string {
   ];
   return lines.join('\n');
 }
+
+export interface BenchRow {
+  particlesPerCell: number;
+  particles: number;
+  msPerSubstep: number;
+  msPerRender: number;
+  /** Frames per second at `substeps` substeps per frame, from the two timings. */
+  fps: number;
+}
+
+/**
+ * Throughput benchmark for the report: the "Jelly drop" block at several
+ * particle densities on the same 64^3 grid. Times are wall-clock over many
+ * queued submissions (GPU throughput, not latency). `renderOnce` must record
+ * and submit one full render (shadow pass + camera pass).
+ * The caller must pause its own frame loop first; this clears the sim.
+ */
+export async function runBenchmark(
+  sim: MPM3D,
+  renderOnce: () => void,
+  densities = [1, 1.5, 2, 2.5, 3],
+  substeps = 40,
+): Promise<BenchRow[]> {
+  const rows: BenchRow[] = [];
+  for (const ppc of densities) {
+    sim.clear();
+    const b = new ParticleBuilder(sim.dx, sim.params.rho, 7, ppc);
+    SCENES_3D[0].build(b);
+    sim.addParticles(b.build());
+    await run(sim, 500); // warm-up: pipelines hot, block in motion
+    const msPerSubstep = await run(sim, 2000);
+    for (let i = 0; i < 5; i++) renderOnce();
+    await sim.device.queue.onSubmittedWorkDone();
+    const t0 = performance.now();
+    const renders = 60;
+    for (let i = 0; i < renders; i++) renderOnce();
+    await sim.device.queue.onSubmittedWorkDone();
+    const msPerRender = (performance.now() - t0) / renders;
+    rows.push({
+      particlesPerCell: ppc, particles: sim.count, msPerSubstep, msPerRender,
+      fps: 1000 / (substeps * msPerSubstep + msPerRender),
+    });
+  }
+  return rows;
+}
+
+export function formatBenchmark(rows: BenchRow[], substeps = 40): string {
+  return [`benchmark (Jelly drop, 64³ grid, ${substeps} substeps/frame):`,
+    ...rows.map((r) => `${r.particles.toLocaleString('en-US')} particles (ppc ${r.particlesPerCell}): ` +
+      `${r.msPerSubstep.toFixed(3)} ms/substep, render ${r.msPerRender.toFixed(2)} ms -> ${r.fps.toFixed(0)} fps`)].join('\n');
+}

@@ -105,6 +105,27 @@ async function main(): Promise<void> {
     },
   };
   gui.add(tools, 'runChecks').name('run solver checks');
+  const bench = {
+    run: async () => {
+      const wasPaused = settings.paused;
+      settings.paused = true;
+      statusEl.textContent = 'running benchmark...';
+      const { runBenchmark, formatBenchmark } = await import('./checks');
+      const rows = await runBenchmark(sim, () => {
+        const enc = device.createCommandEncoder();
+        renderer.render(enc, context.getCurrentTexture().createView(), canvas.width, canvas.height, sim.count);
+        device.queue.submit([enc.finish()]);
+      }, undefined, settings.substepsPerFrame);
+      statusEl.textContent = `${formatBenchmark(rows, settings.substepsPerFrame)}
+` +
+        `canvas ${canvas.width}x${canvas.height} · ${describeAdapter(adapter)}`;
+      console.table(rows);
+      settings.particlesPerCell = 2;
+      loadScene();
+      settings.paused = wasPaused;
+    },
+  };
+  gui.add(bench, 'run').name('run benchmark');
 
   // ---------------- mouse and keys ----------------
   const cam = renderer.camera;

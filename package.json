@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "build:pages": "tsc --noEmit && vite build --outDir ../demo --emptyOutDir",
     "typecheck": "tsc --noEmit"
   },
   "repository": {
