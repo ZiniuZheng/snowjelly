@@ -31,6 +31,11 @@ export interface SimParams3D {
   friction: number;
   jellyE: number;
   jellyNu: number;
+  /**
+   * Jelly viscosity eta (Kelvin-Voigt damping, stress eta (C + C^T)). Real
+   * gelatin barely bounces; without this the jelly rings like rubber.
+   */
+  jellyViscosity: number;
   snowE: number;
   snowNu: number;
   /** Snow hardening coefficient xi (Stomakhin et al. use 10). */
@@ -50,8 +55,13 @@ export const DEFAULT_PARAMS_3D: SimParams3D = {
   gravity: 9.8,
   rho: 1,
   friction: 0.4,
-  jellyE: 600,
-  jellyNu: 0.3,
+  // Real gelatin: E ~ 1-10 kPa at rho = 1000, so E / rho ~ 1-10, and it is
+  // nearly incompressible. Jelly drop with E = 30, eta = 0.05: squashes 25%
+  // on impact, rebounds to 25% of the drop height, sags 7% at rest. The old
+  // E = 600, nu = 0.3, no damping, bounced like a rubber block.
+  jellyE: 30,
+  jellyNu: 0.45,
+  jellyViscosity: 0.05,
   snowE: 600,
   snowNu: 0.2,
   hardening: 10,
@@ -87,7 +97,8 @@ export class MPM3D {
 
   readonly particleBuffer: GPUBuffer;
   private readonly gridBuffer: GPUBuffer;
-  private readonly gridVBuffer: GPUBuffer;
+  /** Grid velocity (xyz) and mass (w) after the last grid update; the renderer reads it. */
+  readonly gridVBuffer: GPUBuffer;
   private readonly paramsBuffer: GPUBuffer;
   private readonly paramsData = new ArrayBuffer(SIM_PARAMS_BYTES);
   private readonly bindGroup: GPUBindGroup;
@@ -212,7 +223,9 @@ export class MPM3D {
       return Math.sqrt((la + 2 * mu) / p.rho);
     };
     const c = Math.max(wave(p.jellyE, p.jellyNu), wave(p.snowE, p.snowNu));
-    return Math.min(5e-4, (p.cfl * this.dx) / c);
+    // Explicit viscosity is a diffusion: dt < rho dx^2 / (6 eta) in 3D.
+    const viscous = p.jellyViscosity > 0 ? (p.rho * this.dx ** 2) / (6 * p.jellyViscosity) : Infinity;
+    return Math.min(5e-4, (p.cfl * this.dx) / c, p.cfl * viscous);
   }
 
   /** Uploads parameters and collider state. Call once per frame before encode(). */
@@ -232,7 +245,7 @@ export class MPM3D {
     u[5] = this.count;
     f[6] = this.fixedScale();
     f[7] = p.friction;
-    f.set([jMu, jLa, 0, 0], 8);
+    f.set([jMu, jLa, p.jellyViscosity, 0], 8);
     f.set([sMu, sLa, p.hardening, p.maxHardening], 12);
     f.set([p.thetaC, p.thetaS, 0, 0], 16);
     f.set([...c.center, c.radius], 20);

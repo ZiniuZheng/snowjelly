@@ -18,7 +18,9 @@ const HELP = 'drag: orbit · wheel: zoom · shift+drag: move sphere\n' +
 async function main(): Promise<void> {
   const { adapter, device, context, format } = await initWebGPU(canvas);
   const sim = await MPM3D.create(device, {}, 400_000);
-  const renderer = await createParticleRenderer(device, format, sim.particleBuffer);
+  const renderer = await createParticleRenderer(device, format, sim.particleBuffer, {
+    grid: { buffer: sim.gridVBuffer, resolution: sim.N, rho: sim.params.rho },
+  });
 
   const settings = {
     scene: SCENES_3D[0].name,
@@ -31,8 +33,8 @@ async function main(): Promise<void> {
     particlesPerCell: 2,
     throwSpeed: 8,
     reset: () => loadScene(),
-    dropJelly: () => spawn((b) => b.box([0.3 + 0.4 * Math.random(), 0.8, 0.3 + 0.4 * Math.random()],
-      [0.14, 0.14, 0.14], MATERIAL.JELLY, [0, -2, 0])),
+    dropJelly: () => spawn((b) => b.roundedBox([0.3 + 0.4 * Math.random(), 0.8, 0.3 + 0.4 * Math.random()],
+      [0.14, 0.14, 0.14], 0.028, MATERIAL.JELLY, [0, -2, 0])),
     throwSnowball: () => throwSnowball(),
   };
 
@@ -72,7 +74,7 @@ async function main(): Promise<void> {
     const c = [0, 1, 2].map((k) =>
       Math.min(hi, Math.max(lo, position[k] + forward[k] * (tEnter + 0.02)))) as Vec3;
     const v = forward.map((f) => f * settings.throwSpeed) as Vec3;
-    spawn((b) => b.sphere(c, r, MATERIAL.SNOW, v));
+    spawn((b) => b.lumpySphere(c, r, MATERIAL.SNOW, v, 0.008, 18, spawnSeed));
   }
 
   // ---------------- GUI ----------------
@@ -98,8 +100,9 @@ async function main(): Promise<void> {
   fCollider.add(sim.collider, 'radius', 0.04, 0.2, 0.005).listen();
   fCollider.add(sim.collider.center, 1, 0.05, 0.9, 0.01).name('height').listen();
   const fJelly = gui.addFolder('Jelly');
-  fJelly.add(sim.params, 'jellyE', 100, 3000, 10).name("Young's E");
-  fJelly.add(sim.params, 'jellyNu', 0, 0.45, 0.01).name('Poisson nu');
+  fJelly.add(sim.params, 'jellyE', 5, 3000, 1).name("Young's E");
+  fJelly.add(sim.params, 'jellyNu', 0, 0.48, 0.01).name('Poisson nu');
+  fJelly.add(sim.params, 'jellyViscosity', 0, 0.06, 0.002).name('damping (viscosity)');
   const fSnow = gui.addFolder('Snow');
   fSnow.add(sim.params, 'snowE', 100, 3000, 10).name("Young's E");
   fSnow.add(sim.params, 'hardening', 0, 20, 0.5).name('hardening xi');

@@ -80,7 +80,7 @@
   }
   @media print {
     @page { size: letter; margin: 0.5in 0.6in; }
-    body { background: #fff; font-size: 9.3pt; line-height: 1.38; }
+    body { background: #fff; font-size: 9.3pt; line-height: 1.35; }
     main { max-width: none; padding: 0; min-height: 0; }
     h1 { font-size: 24pt; }
     h2 { font-size: 13pt; break-after: avoid; margin-top: 14px; }
@@ -88,8 +88,8 @@
     p, li { orphans: 3; widows: 3; }
     figure, tr, .eq, .note, .chart { break-inside: avoid; }
     figure { margin: 6px 0 8px; }
-    figure img { width: 94%; margin: 0 auto; }
-    figcaption { width: 94%; margin-left: auto; margin-right: auto; }
+    figure img { width: 90%; margin: 0 auto; }
+    figcaption { width: 90%; margin-left: auto; margin-right: auto; }
     li { margin-bottom: 2px; }
     p { margin-bottom: 8px; }
     figcaption { font-size: 8.5pt; }
@@ -118,7 +118,7 @@
 </header>
 
 <h2>Abstract</h2>
-<p>Snowjelly is an interactive 3D snow and jelly simulator that runs in a browser tab on WebGPU. One Moving Least Squares Material Point Method (MLS-MPM) solver, written as three WGSL compute kernels, drives both materials; only the stress model differs. Jelly is fixed corotated hyperelastic, so it squashes and springs back. Snow adds Stomakhin et al.'s plasticity with hardening, so it packs, cracks, and stays deformed. Users orbit the camera, throw snowballs, drop jelly, drag a sphere through the material, and tune parameters live. With the time step chosen from the CFL condition, every demo scene (19k–55k particles) runs in real time on a laptop GPU. Mass is conserved exactly, and momentum drifts by only 9×10<sup>−5</sup> despite fixed-point atomics.</p>
+<p>Snowjelly is an interactive 3D snow and jelly simulator that runs in a browser tab on WebGPU. One Moving Least Squares Material Point Method (MLS-MPM) solver, written as three WGSL compute kernels, drives both materials; only the stress model differs. Jelly is soft, nearly incompressible fixed corotated hyperelastic with viscous damping, so it squashes, wobbles, and settles. Snow adds Stomakhin et al.'s plasticity with hardening, so it packs, cracks, and stays deformed. Users orbit the camera, throw snowballs, drop jelly, drag a sphere through the material, and tune parameters live. With the time step chosen from the CFL condition, every demo scene (19k–53k particles) runs in real time on a laptop GPU. Mass is conserved exactly, and momentum drifts by only 1.4×10<sup>−4</sup> despite fixed-point atomics.</p>
 
 <h2>Technical Approach</h2>
 <h3>Solver</h3>
@@ -131,18 +131,18 @@
   <var>C</var><sub>p</sub> = (4/Δ<var>x</var><sup>2</sup>) Σ<sub>i</sub> <var>w</var><sub>ip</sub><b>v</b><sub>i</sub>(<b>x</b><sub>i</sub> − <b>x</b><sub>p</sub>)<sup>T</sup>, &nbsp;
   <b>x</b><sub>p</sub> += Δ<var>t</var> <b>v</b><sub>p</sub>, &nbsp; <var>F</var><sub>p</sub> ← (<var>I</var> + Δ<var>t</var> <var>C</var><sub>p</sub>) <var>F</var><sub>p</sub>
 </div>
-<p><b>Scatter with integer atomics.</b> In P2G many threads add into the same node, and WGSL only has 32-bit integer atomics. Each contribution <var>q</var> is added as round(<var>q</var>·<var>s</var>) to four <code>i32</code> slots per node (momentum and mass). The grid kernel divides momentum by mass, so <var>s</var> cancels, then zeroes the slots for the next substep, so no clear pass is needed. <b>Boundaries:</b> nodes within three cells of a wall lose their outward velocity, and the floor applies Coulomb friction. The user's sphere is kinematic: at nodes inside it, velocity moving into the sphere (relative to its own velocity) is removed, so it pushes and carves material. <b>Time step:</b> Δ<var>t</var> = 0.8 Δ<var>x</var>/<var>c</var>, where <var>c</var> = √((λ+2μ)/ρ) is the fastest elastic wave speed, which gives 4.4×10<sup>−4</sup> s at default stiffness. It is capped at 5×10<sup>−4</sup> s so a 15 m/s throw moves less than half a cell per step. Each frame runs as many substeps as the elapsed wall-clock time needs, up to 48, so the simulation runs in real time whenever the GPU keeps up.</p>
+<p><b>Scatter with integer atomics.</b> In P2G many threads add into the same node, and WGSL only has 32-bit integer atomics. Each contribution <var>q</var> is added as round(<var>q</var>·<var>s</var>) to four <code>i32</code> slots per node (momentum and mass). The grid kernel divides momentum by mass, so <var>s</var> cancels, then zeroes the slots for the next substep, so no clear pass is needed. <b>Boundaries:</b> nodes within three cells of a wall lose their outward velocity, and the floor applies Coulomb friction. The user's sphere is kinematic: at nodes inside it, velocity moving into the sphere (relative to its own velocity) is removed, so it pushes and carves material. <b>Time step:</b> Δ<var>t</var> = 0.8 Δ<var>x</var>/<var>c</var>, where <var>c</var> = √((λ+2μ)/ρ) is the fastest elastic wave speed (snow, at default stiffness), which gives 4.8×10<sup>−4</sup> s. It is capped at 5×10<sup>−4</sup> s so a 15 m/s throw moves less than half a cell per step. Each frame runs as many substeps as the elapsed wall-clock time needs, up to 48, so the simulation runs in real time whenever the GPU keeps up.</p>
 
 <h3>Materials</h3>
-<p><b>Jelly</b> uses fixed corotated stress <var>P</var> = 2μ(<var>F</var> − <var>R</var>) + λ(<var>J</var> − 1)<var>J</var><var>F</var><sup>−T</sup> with <var>R</var> = <var>UV</var><sup>T</sup> (<var>E</var> = 600, ν = 0.3). <b>Snow</b> (Stomakhin et al. 2013) uses the same stress plus a plastic step after G2P:</p>
+<p><b>Jelly</b> uses fixed corotated stress <var>P</var> = 2μ(<var>F</var> − <var>R</var>) + λ(<var>J</var> − 1)<var>J</var><var>F</var><sup>−T</sup> with <var>R</var> = <var>UV</var><sup>T</sup>, plus viscous damping τ += <var>J</var>η(<var>C</var> + <var>C</var><sup>T</sup>), with <var>E</var> = 30, ν = 0.45, η = 0.05 (ρ = 1), close to gelatin's <var>E</var>/ρ. Our first setting (<var>E</var> = 600, ν = 0.3, undamped) bounced 78% of its drop height, like rubber. <b>Snow</b> (Stomakhin et al. 2013) uses the same stress plus a plastic step after G2P:</p>
 <div class="eq">
   <var>F</var> = <var>U</var>Σ<var>V</var><sup>T</sup>, &nbsp; Σ̂ = clamp(Σ, 1 − θ<sub>c</sub>, 1 + θ<sub>s</sub>), &nbsp; <var>J</var><sub>P</sub> ← <var>J</var><sub>P</sub> det Σ / det Σ̂, &nbsp; <var>F</var> ← <var>U</var>Σ̂<var>V</var><sup>T</sup><br>
   (μ, λ) = (μ<sub>0</sub>, λ<sub>0</sub>) · clamp(e<sup>ξ(1 − <var>J</var><sub>P</sub>)</sup>, 0.1, 4)
 </div>
-<p>We use ξ = 10, θ<sub>s</sub> = 7.5×10<sup>−3</sup>, and θ<sub>c</sub> = 3.5×10<sup>−2</sup>. With the paper's θ<sub>c</sub> = 2.5×10<sup>−2</sup>, our snowball packed into a dense lump; with 5×10<sup>−2</sup> it sprayed into a thin sheet; 3.5×10<sup>−2</sup> splats and crumbles. Because the plastic projection runs once per substep, the response depends on Δ<var>t</var>. Moving from 2×10<sup>−4</sup> to 4.4×10<sup>−4</sup> made the snowball compact less (minimum <var>J</var><sub>P</sub> 0.21 → 0.71) and spray more, though it still splats. Both models need an SVD of every particle's <var>F</var> on every substep. We wrote a two-sided (Kogbetliantz) Jacobi 3×3 SVD in WGSL (six sweeps, rotations <var>U</var>, <var>V</var> with det +1, sign on the smallest singular value). A GPU self-test on 522 matrices gives a maximum reconstruction error of 2.8×10<sup>−6</sup>.</p>
+<p>We use ξ = 10, θ<sub>s</sub> = 7.5×10<sup>−3</sup>, and θ<sub>c</sub> = 3.5×10<sup>−2</sup>. With the paper's θ<sub>c</sub> = 2.5×10<sup>−2</sup>, our snowball packed into a dense lump; with 5×10<sup>−2</sup> it sprayed into a thin sheet; 3.5×10<sup>−2</sup> splats and crumbles. The plastic step runs once per substep, so the response depends on Δ<var>t</var>: from 2×10<sup>−4</sup> to 4.8×10<sup>−4</sup>, compaction relaxes sooner (minimum <var>J</var><sub>P</sub> at 0.25 s: 0.21 → 0.68). Both models need an SVD of every particle's <var>F</var> on every substep. We wrote a two-sided (Kogbetliantz) Jacobi 3×3 SVD in WGSL (six sweeps, rotations <var>U</var>, <var>V</var> with det +1, sign on the smallest singular value). A GPU self-test on 522 matrices gives a maximum reconstruction error of 2.8×10<sup>−6</sup>.</p>
 
 <h3>Rendering and interaction</h3>
-<p>The renderer reads the solver's buffer directly. Each particle is a camera-facing quad whose fragment shader reconstructs the sphere, writes its true depth, and shades it (Blinn-Phong, glossier on jelly) with a 2048<sup>2</sup> shadow map and 3×3 PCF. The inner walls are drawn only where they face the camera. Drag orbits, the wheel zooms, Shift+drag moves the sphere, and S throws a snowball along the view direction. A panel sets material parameters, gravity, friction, substeps, and particle density.</p>
+<p>The renderer reads the solver's buffer directly. Each particle is a camera-facing quad whose fragment shader reconstructs the sphere, writes its true depth, and lights it with a 2048<sup>2</sup> shadow map (3×3 PCF). Sphere normals alone made blocks look like loose beads, so each particle also reads the solver's grid: −∇(grid mass) gives a smooth surface normal, blended into the sphere normal, and the mass just outside gives ambient occlusion. Jelly is glossy, snow matte; lighting is tone-mapped. The inner walls are drawn only where they face the camera. Drag orbits, the wheel zooms, Shift+drag moves the sphere, and S throws a snowball along the view direction. A panel sets material parameters, gravity, friction, substeps, and particle density.</p>
 
 <h3>Problems and lessons</h3>
 <p>We first wrote a 2D CPU reference in float64 to validate the transfers and stress models, then ported to 3D WGSL against the same checks. Two GPU problems stood out:</p>
@@ -154,22 +154,22 @@
 <h2>Results</h2>
 <figure>
   <img src="img/snowball.jpg" alt="Four frames of a snowball hitting a wall, splatting, and falling to the floor as crumbled snow.">
-  <figcaption><b>Figure 1. Snowball vs wall</b> (19k particles, 8 m/s), t = 0.09, 0.13, 0.25, 0.6 s. Snow at the contact compacts (minimum <var>J</var><sub>P</sub> 0.71), and the ball rebounds at 15% of its impact speed. It then sprays across the wall, slides down, and lands as a broken pile.</figcaption>
+  <figcaption><b>Figure 1. Snowball vs wall</b> (19k particles, 8 m/s), t = 0.09, 0.13, 0.25, 0.6 s. Snow at the contact compacts (minimum <var>J</var><sub>P</sub> 0.68 at 0.25 s), and the ball rebounds at 21% of its impact speed. It then sprays across the wall, slides down, and lands as a broken pile.</figcaption>
 </figure>
 <figure>
   <img src="img/jelly-vs-snow.jpg" alt="A jelly cube and a snow cube dropped side by side; the jelly bounces high while the snow lands and stays put.">
-  <figcaption><b>Figure 2. Same shape, two materials</b> (35k particles), t = 0.3, 0.6, 1.5, 5 s, both dropped 0.6 m from rest. The jelly bounces back up 78% of the drop height and recovers its rest shape (1.4% residual strain at 6 s). The snow rebounds only 11% and stays where it lands, with its bottom compacted (minimum <var>J</var><sub>P</sub> 0.75). By 5 s the tumbling jelly has bumped into the snow.</figcaption>
+  <figcaption><b>Figure 2. Same shape, two materials</b> (32k particles), t = 0.3, 0.39, 0.52, 5 s, both dropped 0.6 m from rest. The jelly squashes to 66% of its height, bounces back up 22% of the drop height, and settles into its shape with a 3% sag under gravity. The snow rebounds 6%, compacts on impact (minimum <var>J</var><sub>P</sub> 0.45), and stays 5% shorter.</figcaption>
 </figure>
 <figure>
   <img src="img/interaction.jpg" alt="A sphere dragged through a snow slab breaks it in two; a snowball thrown from the camera splatters on a jelly cube.">
-  <figcaption><b>Figure 3. Interaction.</b> Left: the sphere, dragged through a snow slab at 1 m/s, cracks it and carves a groove that stays. Right: a snowball thrown from the camera splats on a jelly block.</figcaption>
+  <figcaption><b>Figure 3. Interaction.</b> Left: the sphere, dragged through the snow cover at 1 m/s, plows a trench that stays and cracks the layer beside it. Right: a snowball thrown from the camera splats on a jelly block.</figcaption>
 </figure>
 
 <div class="two">
 <div>
   <svg class="chart" viewBox="0 0 410 250" role="img" aria-labelledby="perf-title perf-desc">
     <title id="perf-title">GPU time per substep vs particle count</title>
-    <desc id="perf-desc">Time per substep grows almost linearly, from 0.13 ms at 6,859 particles to 1.40 ms at 195,112 particles. The 30 fps budget is 0.83 ms per substep, reached at about 110k particles.</desc>
+    <desc id="perf-desc">Time per substep grows almost linearly, from 0.11 ms at 6,859 particles to 1.37 ms at 195,112 particles. The 30 fps budget is 0.83 ms per substep, reached at about 110k particles.</desc>
     <g stroke="#e6ebf0" stroke-width="1">
       <line x1="46" x2="390" y1="210" y2="210" stroke="#9aa6b2"/>
       <line x1="46" x2="390" y1="144.7" y2="144.7"/>
@@ -186,35 +186,35 @@
     <line x1="46" x2="390" y1="101.1" y2="101.1" stroke="#5b6875" stroke-width="1.2" stroke-dasharray="4 4"/>
     <text x="50" y="96" class="label">30 fps budget (40 substeps / frame)</text>
     <polyline fill="none" stroke="#2f6f9f" stroke-width="2" stroke-linejoin="round"
-      points="57.8,193.7 87.9,178.6 140.4,151.9 236.2,101.8 381.9,26.8"/>
+      points="57.8,195.9 87.9,180.2 140.4,155.6 236.2,108.7 381.6,30.9"/>
     <g fill="#2f6f9f" stroke="#fff" stroke-width="2">
-      <circle class="pt" cx="57.8" cy="193.7" r="4.5"><title>6,859 particles: 0.125 ms/substep, 182 fps</title></circle>
-      <circle class="pt" cx="87.9" cy="178.6" r="4.5"><title>24,389 particles: 0.240 ms/substep, 99 fps</title></circle>
-      <circle class="pt" cx="140.4" cy="151.9" r="4.5"><title>54,872 particles: 0.445 ms/substep, 54 fps</title></circle>
-      <circle class="pt" cx="236.2" cy="101.8" r="4.5"><title>110,592 particles: 0.828 ms/substep, 29 fps</title></circle>
-      <circle class="pt" cx="381.9" cy="26.8" r="4.5"><title>195,112 particles: 1.402 ms/substep, 17 fps</title></circle>
+      <circle class="pt" cx="57.8" cy="195.9" r="4.5"><title>6,859 particles: 0.108 ms/substep, 203 fps</title></circle>
+      <circle class="pt" cx="87.9" cy="180.2" r="4.5"><title>24,389 particles: 0.228 ms/substep, 102 fps</title></circle>
+      <circle class="pt" cx="140.4" cy="155.6" r="4.5"><title>54,872 particles: 0.416 ms/substep, 56 fps</title></circle>
+      <circle class="pt" cx="236.2" cy="108.7" r="4.5"><title>110,592 particles: 0.775 ms/substep, 30 fps</title></circle>
+      <circle class="pt" cx="381.6" cy="30.9" r="4.5"><title>195,112 particles: 1.371 ms/substep, 17 fps</title></circle>
     </g>
-    <text x="146" y="167" class="label">55k · 54 fps</text>
-    <text x="242" y="119" class="label">110k · 29 fps</text>
-    <text x="372" y="30" class="label" text-anchor="end">195k · 17 fps</text>
+    <text x="146" y="170" class="label">55k · 56 fps</text>
+    <text x="242" y="124" class="label">110k · 30 fps</text>
+    <text x="372" y="34" class="label" text-anchor="end">195k · 17 fps</text>
   </svg>
 </div>
 <div>
   <table>
     <thead><tr><th class="num">Particles</th><th class="num">ms / substep</th><th class="num">ms / render</th><th class="num">fps</th></tr></thead>
     <tbody>
-      <tr><td class="num">6,859</td><td class="num">0.125</td><td class="num">0.36</td><td class="num">182</td></tr>
-      <tr><td class="num">24,389</td><td class="num">0.240</td><td class="num">0.49</td><td class="num">99</td></tr>
-      <tr><td class="num">54,872</td><td class="num">0.445</td><td class="num">0.57</td><td class="num">54</td></tr>
-      <tr><td class="num">110,592</td><td class="num">0.828</td><td class="num">1.05</td><td class="num">29</td></tr>
-      <tr><td class="num">195,112</td><td class="num">1.402</td><td class="num">1.75</td><td class="num">17</td></tr>
+      <tr><td class="num">6,859</td><td class="num">0.108</td><td class="num">0.60</td><td class="num">203</td></tr>
+      <tr><td class="num">24,389</td><td class="num">0.228</td><td class="num">0.71</td><td class="num">102</td></tr>
+      <tr><td class="num">54,872</td><td class="num">0.416</td><td class="num">1.07</td><td class="num">56</td></tr>
+      <tr><td class="num">110,592</td><td class="num">0.775</td><td class="num">2.15</td><td class="num">30</td></tr>
+      <tr><td class="num">195,112</td><td class="num">1.371</td><td class="num">3.65</td><td class="num">17</td></tr>
     </tbody>
   </table>
   <p class="small">A jelly block at 1–3 particles per cell per axis; 64<sup>3</sup> grid, 40 substeps per frame, 1200×900 canvas, NVIDIA Ampere laptop GPU, Chrome. Median of three runs (±10%). Cost per substep does not depend on Δ<var>t</var>.</p>
 </div>
 </div>
-<p><b>Performance.</b> We targeted 20k particles at 30 fps. 24k particles run at 99 fps, 55k at 54 fps, and the 30 fps budget is reached near 110k. Cost is close to linear in particle count. Timed alone at 55k particles, P2G takes 0.41 ms, against 0.10 ms for G2P and 0.06 ms for the grid update. P2G both evaluates the stress (with its SVD) and issues 108 atomic adds per particle; we did not separate the two costs. Per particle per substep, the 3D GPU solver takes 8.1 ns, against 107 ns for our single-threaded 2D CPU reference (13× faster while touching 27 nodes instead of 9). Real time at Δ<var>t</var> = 4.4×10<sup>−4</sup> needs about 2,300 substeps per second. This GPU sustains that up to roughly 55k particles, and all four demo scenes run at 1.0× real time.</p>
-<p><b>Correctness and stability.</b> In a mid-air collision of two jelly blocks with no gravity (Δ<var>t</var> = 2×10<sup>−4</sup>), mass is conserved exactly and momentum drifts by 8.7×10<sup>−5</sup> over 1000 substeps. Every demo scene stays finite and inside the domain for 3 s. Jelly (<var>E</var> = 600) is stable up to Δ<var>t</var> = 7×10<sup>−4</sup> and blows up at 8×10<sup>−4</sup>; the CFL estimate Δ<var>x</var>/<var>c</var> is 5.5×10<sup>−4</sup>, so our automatic step leaves a 1.6× margin. It stayed stable across the full stiffness sliders (<var>E</var> = 100–3000), with 15 m/s throws, and with the sphere dragged at 4 m/s. Snow stays stable up to 1.5×10<sup>−3</sup>, because the clamp bounds its stress. The demo's "run solver checks" and "run benchmark" buttons reproduce these numbers.</p>
+<p><b>Performance.</b> We targeted 20k particles at 30 fps; 24k run at 102 fps, and cost is close to linear up to the 30 fps budget near 110k. Timed alone at 55k particles, P2G takes 0.29–0.41 ms across runs, against 0.10 ms for G2P and 0.06 ms for the grid update. P2G both evaluates the stress (with its SVD) and issues 108 atomic adds per particle; we did not separate the two costs. Per particle per substep, the 3D GPU solver takes 7.6 ns, against 107 ns for our single-threaded 2D CPU reference (14× faster while touching 27 nodes instead of 9). Grid normals and larger spheres raised render time at 55k from 0.57 to 1.07 ms. Real time at Δ<var>t</var> = 4.8×10<sup>−4</sup> needs about 2,100 substeps per second. This GPU sustains that up to roughly 60k particles (0.98× at 63k), and all four demo scenes run at 1.0× real time.</p>
+<p><b>Correctness and stability.</b> In a mid-air collision of two jelly blocks with no gravity (Δ<var>t</var> = 2×10<sup>−4</sup>), mass is conserved exactly and momentum drifts by 1.4×10<sup>−4</sup> over 1000 substeps. Every demo scene stays finite and inside the domain for 3 s. Our first jelly was stable up to 1.27 Δ<var>x</var>/<var>c</var> and blew up at 1.45, so we step at 0.8; the current scenes stay stable up to Δ<var>t</var> = 1.1×10<sup>−3</sup> (largest tried), 2.3× the automatic step. The solver stayed stable across the full sliders (<var>E</var> = 5–3000, ν up to 0.48, η = 0–0.06), with 15 m/s throws, and with the sphere dragged at 4 m/s. Snow stays stable up to 1.5×10<sup>−3</sup>, because the clamp bounds its stress. The demo's "run solver checks" and "run benchmark" buttons reproduce these numbers.</p>
 
 <h2>References</h2>
 <ol class="refs">

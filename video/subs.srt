@@ -1,107 +1,111 @@
 1
-00:00:00,300 --> 00:00:01,917
+00:00:00,300 --> 00:00:01,895
 Hi, we're team Snowjelly.
 
 2
-00:00:01,967 --> 00:00:05,250
+00:00:01,945 --> 00:00:05,185
 We simulate snow and jelly in real time,
 
 3
-00:00:05,300 --> 00:00:06,917
+00:00:05,235 --> 00:00:06,830
 right in the browser.
 
 4
-00:00:06,967 --> 00:00:12,750
+00:00:06,880 --> 00:00:12,588
 Everything you see is a 3D physics simulation running on the GPU through WebGPU,
 
 5
-00:00:12,800 --> 00:00:15,250
+00:00:12,638 --> 00:00:15,055
 with tens of thousands of particles.
 
 6
-00:00:16,300 --> 00:00:19,167
+00:00:16,300 --> 00:00:19,308
 We use the Material Point Method, MLS-MPM.
 
 7
-00:00:19,217 --> 00:00:23,333
+00:00:19,358 --> 00:00:23,678
 Each step, particles scatter mass and momentum onto a grid,
 
 8
-00:00:23,383 --> 00:00:25,833
+00:00:23,728 --> 00:00:26,299
 the grid applies forces and collisions,
 
 9
-00:00:25,883 --> 00:00:28,750
+00:00:26,349 --> 00:00:29,358
 and particles read their new velocities back.
 
 10
-00:00:28,800 --> 00:00:32,917
-Jelly is elastic, so it springs back to its shape,
+00:00:29,408 --> 00:00:31,542
+Jelly is soft and elastic,
 
 11
-00:00:32,967 --> 00:00:36,250
-which needs a three-by-three SVD on the GPU.
+00:00:31,592 --> 00:00:34,601
+so it wobbles back to its shape,
 
 12
-00:00:36,300 --> 00:00:40,833
-Snow is plastic: it packs under compression and crumbles under stretching.
+00:00:34,651 --> 00:00:38,096
+which needs a three-by-three SVD on the GPU.
 
 13
-00:00:43,300 --> 00:00:47,417
-For rendering, each particle is drawn as a sphere impostor:
+00:00:38,146 --> 00:00:42,902
+Snow is plastic: it packs under compression and crumbles under stretching.
 
 14
-00:00:47,467 --> 00:00:52,417
-a flat quad that shades like a sphere and writes correct depth.
+00:00:43,300 --> 00:00:46,710
+For rendering, each particle is drawn as a sphere impostor:
 
 15
-00:00:52,467 --> 00:00:54,917
-A shadow map adds the shadows,
+00:00:46,760 --> 00:00:50,863
+a flat quad that shades like a sphere and writes correct depth.
 
 16
-00:00:54,967 --> 00:01:00,333
-and you can orbit and zoom the camera freely while the simulation runs.
+00:00:50,913 --> 00:00:52,939
+A shadow map adds the shadows,
 
 17
-00:01:01,300 --> 00:01:02,500
-Everything is interactive.
+00:00:52,989 --> 00:00:57,437
+and you can orbit and zoom the camera freely while the simulation runs.
 
 18
-00:01:02,550 --> 00:01:07,083
-Shift-drag the sphere and it plows a trench through the snow.
+00:01:01,300 --> 00:01:02,401
+Everything is interactive.
 
 19
-00:01:07,133 --> 00:01:10,833
-Press S to throw a snowball from the camera,
+00:01:02,451 --> 00:01:06,622
+Shift-drag the sphere and it plows a trench through the snow.
 
 20
-00:01:10,883 --> 00:01:14,167
-or J to drop a block of jelly.
+00:01:06,672 --> 00:01:10,075
+Press S to throw a snowball from the camera,
 
 21
-00:01:14,217 --> 00:01:17,917
-Sliders change stiffness, hardening and friction while it runs,
+00:01:10,125 --> 00:01:13,144
+or J to drop a block of jelly.
 
 22
-00:01:17,967 --> 00:01:21,667
-and the time step adapts automatically to stay stable.
+00:01:13,194 --> 00:01:16,597
+Sliders change stiffness, hardening and friction while it runs,
 
 23
-00:01:26,300 --> 00:01:27,917
-On a laptop GPU,
+00:01:16,647 --> 00:01:20,050
+and the time step adapts automatically to stay stable.
 
 24
-00:01:27,967 --> 00:01:33,333
-the simulation keeps up with real time up to about fifty-five thousand particles.
+00:01:26,300 --> 00:01:27,921
+On a laptop GPU,
 
 25
-00:01:33,383 --> 00:01:38,333
-That's thirteen times faster per particle than our single-threaded 2D CPU version.
+00:01:27,971 --> 00:01:33,350
+the simulation keeps up with real time up to about sixty thousand particles.
 
 26
-00:01:38,383 --> 00:01:41,667
-Try the live demo in Chrome or Edge.
+00:01:33,400 --> 00:01:38,362
+That's fourteen times faster per particle than our single-threaded 2D CPU version.
 
 27
-00:01:41,717 --> 00:01:42,917
+00:01:38,412 --> 00:01:41,703
+Try the live demo in Chrome or Edge.
+
+28
+00:01:41,753 --> 00:01:42,956
 Thanks for watching!

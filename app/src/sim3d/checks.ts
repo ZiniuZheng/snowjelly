@@ -10,9 +10,12 @@
  *  3. Timing: GPU time per substep for each scene.
  * The caller must pause its own frame loop first; this clears the sim.
  */
-import { PARTICLE_STRIDE_F32, type ParticleData } from '../common/particleFormat';
+import { MATERIAL, PARTICLE_STRIDE_F32, type ParticleData } from '../common/particleFormat';
 import type { MPM3D } from './mpm3d';
 import { ParticleBuilder, SCENES_3D } from './scenes3d';
+
+/** The benchmark block: a plain cube (the jelly drop's size), so counts are exact cubes. */
+const BENCH_BLOCK = { center: [0.5, 0.45, 0.5] as [number, number, number], size: [0.3, 0.3, 0.3] as [number, number, number] };
 
 interface Stats {
   mass: number;
@@ -142,7 +145,7 @@ export async function runBenchmark(
   for (const ppc of densities) {
     sim.clear();
     const b = new ParticleBuilder(sim.dx, sim.params.rho, 7, ppc);
-    SCENES_3D[0].build(b);
+    b.box(BENCH_BLOCK.center, BENCH_BLOCK.size, MATERIAL.JELLY, [0, -1, 0]);
     sim.addParticles(b.build());
     await run(sim, 500); // warm-up: pipelines hot, block in motion
     const msPerSubstep = await run(sim, 2000);
@@ -180,7 +183,7 @@ export interface KernelProfile {
 export async function profileKernels(sim: MPM3D, particlesPerCell = 2): Promise<KernelProfile> {
   sim.clear();
   const b = new ParticleBuilder(sim.dx, sim.params.rho, 7, particlesPerCell);
-  SCENES_3D[0].build(b);
+  b.box(BENCH_BLOCK.center, BENCH_BLOCK.size, MATERIAL.JELLY, [0, -1, 0]);
   sim.addParticles(b.build());
   await run(sim, Math.round(0.5 / (sim.params.autoDt ? sim.stableDt() : sim.params.dt)));
   const time = async (kernel: 'p2g' | 'grid' | 'g2p'): Promise<number> => {

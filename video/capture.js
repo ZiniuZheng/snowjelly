@@ -46,27 +46,26 @@
     intro: { scene: 'Jelly vs snow', cam: { distance: 1.85, target: [0.5, 0.32, 0.5] }, frames: 390, dt: () => 1 / 30,
       on(i) { R.yaw = 0.6 + 0.6 * i / 390; if (i === 180) settings.dropJelly(); if (i === 270) throwSnowball(); } },
     jelly: { scene: 'Jelly drop', cam: { distance: 1.5, pitch: 0.35, target: [0.5, 0.25, 0.5] }, frames: 210, dt: () => 1 / 30,
-      on(i) { if (i === 0) sim.params.jellyE = 300; R.yaw = 0.5 + 0.2 * i / 210;
-        if (i === 20 || i === 70 || i === 120) settings.dropJelly(); if (i === 209) sim.params.jellyE = 600; } },
+      on(i) { R.yaw = 0.5 + 0.2 * i / 210; if (i === 50 || i === 110) settings.dropJelly(); } },
     // 10x slow motion for the first 6 s of video, then real time.
     snowball: { scene: 'Snowball vs wall', cam: { distance: 1.7, target: [0.5, 0.3, 0.5] }, frames: 270,
       dt: (i) => (i < 180 ? 1 / 300 : 1 / 30) },
     orbit: { scene: 'Snow field + sphere', cam: { distance: 1.9, pitch: 0.5, target: [0.5, 0.2, 0.5] }, frames: 540, dt: () => 1 / 30,
       on(i) { R.yaw = 0.6 + T * i / 540; if (i === 10 || i === 150) settings.dropJelly(); if (i === 270) throwSnowball(); } },
-    interact: { scene: 'Snow field + sphere', cam: { distance: 1.75, pitch: 0.62, target: [0.5, 0.15, 0.5] }, frames: 780, dt: () => 1 / 30,
-      path: [[0.15, 0.13, 0.5], [0.15, 0.13, 0.27], [0.85, 0.13, 0.27]], wp: 0,
+    interact: { scene: 'Snow field + sphere', cam: { distance: 1.6, pitch: 0.62, target: [0.5, 0.1, 0.5] }, frames: 780, dt: () => 1 / 30,
+      path: [[0.1, 0.07, 0.5], [0.1, 0.07, 0.3], [0.9, 0.07, 0.3]], wp: 0,
       on(i) {
-        if (i === 0) { this.wp = 0; sim.params.jellyE = 600; }
+        if (i === 0) { this.wp = 0; sim.params.jellyE = 30; }
         if (i === 255 || i === 300 || i === 345) throwSnowball();
         if (i === 495) settings.dropJelly();
-        if (i === 555) { sim.params.jellyE = 150; settings.dropJelly(); }
-        if (i === 779) sim.params.jellyE = 600;
+        if (i === 555) { sim.params.jellyE = 10; settings.dropJelly(); }
+        if (i === 779) sim.params.jellyE = 30;
       },
       sub(i, k, d) {
-        if (i < 210 && this.wp < this.path.length) { if (V.moveCollider(this.path[this.wp], 0.3, d)) this.wp++; }
+        if (i < 210 && this.wp < this.path.length) { if (V.moveCollider(this.path[this.wp], 0.35, d)) this.wp++; }
         else if (i >= 630) {
           const th = T * ((i - 630) + k / 4) / 150;
-          V.moveCollider([0.5 + 0.22 * Math.cos(th), 0.13, 0.5 + 0.22 * Math.sin(th)], 1.0, d);
+          V.moveCollider([0.5 + 0.22 * Math.cos(th), 0.07, 0.5 + 0.22 * Math.sin(th)], 1.0, d);
         }
       } },
   };

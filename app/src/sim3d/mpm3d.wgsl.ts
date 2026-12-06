@@ -32,7 +32,7 @@ struct SimParams {
   numParticles: u32,
   fixedScale: f32,     // fixed-point multiplier for grid atomics
   friction: f32,       // Coulomb friction on the floor
-  jelly: vec4f,        // mu, lambda, -, -
+  jelly: vec4f,        // mu, lambda, viscosity eta, -
   snow: vec4f,         // mu0, lambda0, hardening xi, max hardening factor
   snowClamp: vec4f,    // theta_c (compression), theta_s (stretch), -, -
   collider: vec4f,     // center xyz, radius
@@ -106,7 +106,11 @@ fn p2g(@builtin(global_invocation_id) id: vec3u) {
 
   let lm = lameFor(p);
   let P = fixedCorotated(p.F, lm.x, lm.y);
-  let tau = P * transpose(p.F);
+  var tau = P * transpose(p.F);
+  if (p.material != SNOW) {
+    // Kelvin-Voigt damping: Kirchhoff stress J eta (grad v + grad v^T), with C ~ grad v.
+    tau += determinant(p.F) * params.jelly.z * (p.C + transpose(p.C));
+  }
   let stressScale = -params.dt * p.vol0 * 4.0 * params.invDx * params.invDx;
   let affine = stressScale * tau + p.mass * p.C;
   let mv = p.mass * p.v;

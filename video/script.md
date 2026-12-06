@@ -20,12 +20,12 @@ Hi, we're team Snowjelly. We simulate snow and jelly in real time, right
 in the browser. Everything you see is a 3D physics simulation running
 on the GPU through WebGPU, with tens of thousands of particles.
 
-## 2. Ruize (27 s, 59 words)
+## 2. Ruize (27 s, 61 words)
 
 We use the Material Point Method, MLS-MPM. Each step, particles scatter
 mass and momentum onto a grid, the grid applies forces and collisions, and
-particles read their new velocities back. Jelly is elastic, so it springs
-back to its shape, which needs a three-by-three SVD on the GPU. Snow is
+particles read their new velocities back. Jelly is soft and elastic, so it
+wobbles back to its shape, which needs a three-by-three SVD on the GPU. Snow is
 plastic: it packs under compression and crumbles under stretching.
 
 ## 3. Ian (18 s, 41 words)
@@ -45,7 +45,7 @@ runs, and the time step adapts automatically to stay stable.
 ## 5. Ziniu (19 s, 40 words)
 
 On a laptop GPU, the simulation keeps up with real time up to about
-fifty-five thousand particles. That's thirteen times faster per particle
+sixty thousand particles. That's fourteen times faster per particle
 than our single-threaded 2D CPU version. Try the live demo in Chrome or
 Edge. Thanks for watching!
 
