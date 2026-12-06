@@ -14,92 +14,31 @@
  * perspective orbit camera, world-space impostors with correct depth, the
  * shadow pass, the domain walls and the collider sphere.
  */
-import { MATERIAL, PARTICLE_WGSL } from '../common/particleFormat';
+import { MATERIAL } from '../common/particleFormat';
 import { invert, lookAt, multiply, normalize, ortho, perspective, transformPoint, type Vec3 } from './mat4';
+import { displayToLinear, SCENE_BYTES, SCENE_WGSL } from './sceneShader';
+import { createSurfacePasses, HDR_FORMAT, OPAQUE_DEPTH, type SurfacePasses } from './surfaces';
 
 /** Clear color, already in display (gamma) space. */
 export const SCENE_BACKGROUND = { r: 0.105, g: 0.125, b: 0.16, a: 1 };
 
-const DEPTH_FORMAT: GPUTextureFormat = 'depth24plus';
+const DEPTH_FORMAT = OPAQUE_DEPTH;
 const SHADOW_FORMAT: GPUTextureFormat = 'depth32float';
 const SHADOW_SIZE = 2048;
-const SCENE_BYTES = 288;
+const NEAR = 0.05;
+const FAR = 20;
 /** Direction toward the light, world space. */
 const LIGHT_DIR: Vec3 = normalize([0.38, 1.0, 0.5]);
 const DOMAIN_CENTER: Vec3 = [0.5, 0.45, 0.5];
 
 const shader = /* wgsl */ `
-${PARTICLE_WGSL}
+${SCENE_WGSL}
 
-struct Scene {
-  viewProj: mat4x4f,
-  lightViewProj: mat4x4f,
-  camRight: vec4f,   // xyz, w = particle radius
-  camUp: vec4f,
-  camBack: vec4f,    // toward the eye; w = 1 / shadow map size
-  camPos: vec4f,
-  lightDir: vec4f,   // toward the light
-  lightRight: vec4f,
-  lightUp: vec4f,
-  collider: vec4f,   // center xyz, radius
-  colliderOn: vec4f, // x > 0.5: draw it
-  grid: vec4f,       // resolution, dx, 1 / (rho dx^3), > 0.5 if bound
-};
-@group(0) @binding(0) var<uniform> scene: Scene;
-@group(0) @binding(1) var<storage, read> particles: array<Particle>;
-@group(0) @binding(2) var<storage, read> gridV: array<vec4f>; // xyz velocity, w mass
-@group(1) @binding(0) var shadowMap: texture_depth_2d;
-@group(1) @binding(1) var shadowSampler: sampler_comparison;
+/** true: write linear radiance (the HDR target of the surface renderer), false: display color. */
+override linearOut: bool = false;
 
-const CORNERS = array<vec2f, 6>(
-  vec2f(-1, -1), vec2f(1, -1), vec2f(-1, 1),
-  vec2f(-1, 1), vec2f(1, -1), vec2f(1, 1),
-);
-
-const SKY = vec3f(0.3, 0.36, 0.48);
-const GROUND = vec3f(0.08, 0.075, 0.07);
-const SUN = vec3f(0.95, 0.9, 0.82);
-
-/** Linear radiance to display: Narkowicz ACES fit, then gamma 2.2. */
-fn display(c: vec3f) -> vec3f {
-  let x = c * 0.9;
-  let t = clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3f(0.0), vec3f(1.0));
-  return pow(t, vec3f(1.0 / 2.2));
-}
-
-fn ambient(n: vec3f) -> vec3f {
-  return mix(GROUND, SKY, 0.5 + 0.5 * n.y);
-}
-
-/** Grid mass at a world point, trilinear over nodes, 1 = fully packed. */
-fn gridMass(p: vec3f) -> f32 {
-  let n = i32(scene.grid.x);
-  let g = p / scene.grid.y;
-  let b = vec3i(floor(g));
-  let f = g - vec3f(b);
-  var m = 0.0;
-  for (var k = 0u; k < 8u; k++) {
-    let o = vec3i(i32(k & 1u), i32((k >> 1u) & 1u), i32((k >> 2u) & 1u));
-    let c = b + o;
-    if (any(c < vec3i(0)) || any(c >= vec3i(n))) { continue; }
-    let w = select(1.0 - f, f, vec3<bool>(o == vec3i(1)));
-    m += w.x * w.y * w.z * gridV[u32(c.x + n * (c.y + n * c.z))].w;
-  }
-  return m * scene.grid.z;
-}
-
-fn shadowFactor(world: vec3f) -> f32 {
-  let lc = scene.lightViewProj * vec4f(world, 1.0);
-  let uv = vec2f(lc.x * 0.5 + 0.5, 0.5 - lc.y * 0.5);
-  if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0)) || lc.z > 1.0) { return 1.0; }
-  let texel = scene.camBack.w;
-  var lit = 0.0;
-  for (var y = -1; y <= 1; y++) {
-    for (var x = -1; x <= 1; x++) {
-      lit += textureSampleCompareLevel(shadowMap, shadowSampler, uv + vec2f(f32(x), f32(y)) * texel, lc.z - 0.0015);
-    }
-  }
-  return lit / 9.0;
+fn outColor(c: vec3f) -> vec4f {
+  return vec4f(select(display(c), c, linearOut), 1.0);
 }
 
 // ---------------- particles and collider (camera pass) ----------------
@@ -118,12 +57,6 @@ fn billboard(center: vec3f, radius: f32, vi: u32, kind: u32) -> SphereVertex {
   // 1.15: perspective makes the silhouette a bit larger than the radius.
   let world = center + (scene.camRight.xyz * c.x + scene.camUp.xyz * c.y) * radius * 1.15;
   return SphereVertex(scene.viewProj * vec4f(world, 1.0), c * 1.15, center, radius, kind, vec4f(0.0), vec2f(1.0, 0.0));
-}
-
-fn hash(i: u32) -> f32 {
-  var x = i * 747796405u + 2891336453u;
-  x = ((x >> ((x >> 28u) + 4u)) ^ x) * 277803737u;
-  return f32((x >> 22u) ^ x) / 4294967295.0;
 }
 
 @vertex fn particleVertex(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> SphereVertex {
@@ -199,7 +132,7 @@ struct SphereFragment {
     color = base * (ambient(ns) * 0.5 * ao + SUN * wrap * (0.3 + 0.7 * shadow)) + inner
       + SKY * fresnel * 0.35 * ao + SUN * spec * shadow;
   }
-  return SphereFragment(vec4f(display(color), 1.0), clip.z / clip.w);
+  return SphereFragment(outColor(color), clip.z / clip.w);
 }
 
 // ---------------- shadow pass (light's view, depth only) ----------------
@@ -283,7 +216,7 @@ fn cubeNormal(face: u32) -> vec3f {
     ao = 1.0 - 0.6 * clamp(1.5 * gridMass(in.world + vec3f(0.0, 1.5 * scene.grid.y, 0.0)), 0.0, 1.0);
   }
   let lit = baseColor * (ambient(in.normal) * 1.2 * ao + SUN * 0.8 * lambert * shadow);
-  return vec4f(display(lit + line * vec3f(0.03, 0.04, 0.06)), 1.0);
+  return outColor(lit + line * vec3f(0.03, 0.04, 0.06));
 }
 `;
 
@@ -300,6 +233,13 @@ export interface ParticleRenderer {
   /** World-space particle radius. */
   radius: number;
   collider: { center: Vec3; radius: number; visible: boolean };
+  /**
+   * true: smooth screen-space surfaces per material (needs options.surfaces at
+   * creation); false: every particle drawn as a shaded sphere.
+   */
+  surfaces: boolean;
+  /** Surface mode only: 0 shaded, 1 normals, 2 jelly thickness, 3 depth contours. */
+  surfaceDebug: number;
   /** Records the shadow pass and the camera pass. */
   render(encoder: GPUCommandEncoder, target: GPUTextureView, width: number, height: number, count: number): void;
   /** World-space ray through a pixel (CSS pixels of the canvas). */
@@ -317,6 +257,8 @@ export async function createParticleRenderer(
     camera?: Partial<OrbitCamera>;
     /** The solver's grid (gridV: vec4f per node, w = mass), for smooth normals and occlusion. */
     grid?: { buffer: GPUBuffer; resolution: number; rho: number };
+    /** Build the screen-space surface passes; the value is the initial mode. */
+    surfaces?: boolean;
   } = {},
 ): Promise<ParticleRenderer> {
   const module = device.createShaderModule({ label: 'renderer', code: shader });
@@ -370,6 +312,18 @@ export async function createParticleRenderer(
       depthStencil: shadowDepth,
     }),
   ]);
+  // Opaque geometry for the surface renderer: same shaders, linear HDR output.
+  const linearPipe = (label: string, entryPoint: string) => device.createRenderPipelineAsync({
+    label, layout: mainLayout,
+    vertex: { module, entryPoint },
+    fragment: { module, entryPoint: entryPoint === 'wallVertex' ? 'wallFragment' : 'sphereFragment',
+      targets: [{ format: HDR_FORMAT }], constants: { linearOut: 1 } },
+    depthStencil: depth,
+  });
+  const withSurfaces = options.surfaces !== undefined;
+  const [wallLinearPipe, colliderLinearPipe] = withSurfaces
+    ? await Promise.all([linearPipe('walls (linear)', 'wallVertex'), linearPipe('collider (linear)', 'colliderVertex')])
+    : [undefined, undefined];
 
   const sceneBuffer = device.createBuffer({
     label: 'scene uniforms', size: SCENE_BYTES, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -397,6 +351,15 @@ export async function createParticleRenderer(
     ],
   });
 
+  const surfacePasses: SurfacePasses | undefined = withSurfaces
+    ? await createSurfacePasses(device, format, { scene: sceneLayout, shadow: shadowLayout },
+      { scene: sceneGroup, shadow: shadowGroup })
+    : undefined;
+  const linearBackground = {
+    r: displayToLinear(SCENE_BACKGROUND.r), g: displayToLinear(SCENE_BACKGROUND.g),
+    b: displayToLinear(SCENE_BACKGROUND.b), a: 1,
+  };
+
   // Light: orthographic, covering the whole unit box.
   const lightEye: Vec3 = [
     DOMAIN_CENTER[0] + LIGHT_DIR[0] * 2, DOMAIN_CENTER[1] + LIGHT_DIR[1] * 2, DOMAIN_CENTER[2] + LIGHT_DIR[2] * 2,
@@ -419,9 +382,12 @@ export async function createParticleRenderer(
     // 0.4 dx: neighbours (spacing dx / 2) overlap, so a block reads as a surface.
     radius: options.radius ?? 0.4 / 64,
     collider: { center: [0.5, 0.3, 0.5], radius: 0.1, visible: false },
+    surfaces: options.surfaces ?? false,
+    surfaceDebug: 0,
 
     render(encoder, target, width, height, count) {
-      if (!depthTexture || depthTexture.width !== width || depthTexture.height !== height) {
+      const smooth = renderer.surfaces && !!surfacePasses;
+      if (!smooth && (!depthTexture || depthTexture.width !== width || depthTexture.height !== height)) {
         depthTexture?.destroy();
         depthTexture = device.createTexture({
           label: 'scene depth', size: [width, height], format: DEPTH_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT,
@@ -434,7 +400,8 @@ export async function createParticleRenderer(
         camera.target[2] + camera.distance * cp * Math.cos(camera.yaw),
       ];
       const view = lookAt(eye, camera.target);
-      const viewProj = multiply(perspective(camera.fovY, width / height, 0.05, 20), view.view);
+      const proj = perspective(camera.fovY, width / height, NEAR, FAR);
+      const viewProj = multiply(proj, view.view);
       lastViewProj = viewProj;
       lastEye = eye;
       lastForward = [-view.back[0], -view.back[1], -view.back[2]];
@@ -454,6 +421,12 @@ export async function createParticleRenderer(
         const dx = 1 / grid.resolution;
         data.set([grid.resolution, dx, 1 / (grid.rho * dx ** 3), 1], 68);
       }
+      data.set([proj[0], proj[5], NEAR, FAR], 72);
+      data.set([width, height, 1 / width, 1 / height], 76);
+      // Particles sit dx/2 apart (2 per cell per axis) but overlap as spheres:
+      // scale summed chords so a solid block gets its true thickness.
+      const spacing = grid ? 0.5 / grid.resolution : renderer.radius * 1.6;
+      data.set([spacing ** 3 / ((4 / 3) * Math.PI * renderer.radius ** 3), 0.35, renderer.surfaceDebug, 0], 80);
       device.queue.writeBuffer(sceneBuffer, 0, data);
 
       const shadowPass = encoder.beginRenderPass({
@@ -472,11 +445,25 @@ export async function createParticleRenderer(
       }
       shadowPass.end();
 
+      if (smooth) {
+        surfacePasses.render(encoder, target, width, height, count, linearBackground, (pass) => {
+          pass.setBindGroup(0, sceneGroup);
+          pass.setBindGroup(1, shadowGroup);
+          pass.setPipeline(wallLinearPipe!);
+          pass.draw(6, 5);
+          if (renderer.collider.visible) {
+            pass.setPipeline(colliderLinearPipe!);
+            pass.draw(6);
+          }
+        });
+        return;
+      }
+
       const pass = encoder.beginRenderPass({
         label: 'camera',
         colorAttachments: [{ view: target, clearValue: SCENE_BACKGROUND, loadOp: 'clear', storeOp: 'store' }],
         depthStencilAttachment: {
-          view: depthTexture.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard',
+          view: depthTexture!.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard',
         },
       });
       pass.setBindGroup(0, sceneGroup);

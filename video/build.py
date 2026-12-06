@@ -27,7 +27,7 @@ TIMELINE = [
     ('card', 'method', 11, []),
     ('clip', 'jelly', 7, [(0, 7, 'Jelly: soft, nearly incompressible, damped')]),
     ('clip', 'snowball', 9, [(0, 6, 'Snowball, 10x slow motion'), (6, 9, 'Snowball, real time')]),
-    ('clip', 'orbit', 18, [(0, 18, 'Sphere impostors + 2048x2048 shadow map')]),
+    ('clip', 'orbit', 18, [(0, 18, 'Screen-space surfaces + 2048x2048 shadow map')]),
     ('clip', 'interact', 25, [(0, 7, 'Shift+drag: move the sphere'), (8.3, 15.5, 'S: throw a snowball'),
                               (16.3, 18.4, 'J: drop jelly'), (18.4, 21, 'Jelly E slider: 30 to 10 (softer)'),
                               (21, 25, 'Shift+drag: move the sphere')]),

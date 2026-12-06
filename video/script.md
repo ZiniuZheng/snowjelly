@@ -28,12 +28,12 @@ particles read their new velocities back. Jelly is soft and elastic, so it
 wobbles back to its shape, which needs a three-by-three SVD on the GPU. Snow is
 plastic: it packs under compression and crumbles under stretching.
 
-## 3. Ian (18 s, 41 words)
+## 3. Ian (18 s, 43 words)
 
-For rendering, each particle is drawn as a sphere impostor: a flat quad
-that shades like a sphere and writes correct depth. A shadow map adds the
-shadows, and you can orbit and zoom the camera freely while the simulation
-runs.
+For rendering, we rebuild a smooth surface in screen space: particle
+depths are blurred into one surface, so snow looks packed and jelly looks
+glassy, bending and absorbing light. A shadow map adds shadows, and you can
+orbit the camera while it runs.
 
 ## 4. Michael (25 s, 49 words)
 
@@ -45,7 +45,7 @@ runs, and the time step adapts automatically to stay stable.
 ## 5. Ziniu (19 s, 40 words)
 
 On a laptop GPU, the simulation keeps up with real time up to about
-sixty thousand particles. That's fourteen times faster per particle
+fifty-five thousand particles. That's fourteen times faster per particle
 than our single-threaded 2D CPU version. Try the live demo in Chrome or
 Edge. Thanks for watching!
 

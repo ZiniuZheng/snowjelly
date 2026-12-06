@@ -6,7 +6,8 @@ Measured with the **run benchmark** button on `sim3d.html`
 the same 64³ grid; 40 substeps per frame. Cost per substep does not
 depend on dt. Times are wall-clock
 throughput over thousands of queued substeps; render time includes the
-2048² shadow pass and the camera pass at 1200 × 900.
+2048² shadow pass and the camera pass at 1200 × 900, in the sphere mode
+("smooth surfaces" off).
 
 Machine: NVIDIA Ampere laptop GPU (D3D12 backend), Chrome, Windows 11, 2026-12-05.
 Median of three runs; runs vary by about 10% (GPU clocks). Run it with the
@@ -23,6 +24,10 @@ tab in front: a background tab is throttled and reads several times slower.
 Render time roughly doubled when the renderer started reading the grid for
 smooth normals and occlusion and the spheres grew to 0.4 dx (before:
 0.36 / 0.49 / 0.57 / 1.05 / 1.75 ms).
+
+Screen-space surfaces (the default in the demo) cost more per frame: at 53k
+particles and 1200 × 900, 1.67 ms against 0.97 ms for spheres (three runs,
+±0.05 ms). At 1920 × 1080 with 33–38k particles: 2.2 ms against 1.1 ms.
 
 Proposal target: at least 20k particles at 30 fps. 24k particles run at
 102 fps, 55k at 56 fps; the 30 fps budget is reached at about 110k.
@@ -47,8 +52,10 @@ clamp(round(elapsed / dt), 1, 48) substeps, with elapsed capped at 50 ms, and
 the HUD shows the ratio of simulated to wall-clock time.
 
 Real time needs about 2,070 substeps per second, which this GPU sustains up
-to about 60k particles (63k runs at 0.98×). All four demo scenes (19k–53k
-particles) run at 1.00–1.01× real time at 150+ fps. Stable: jelly E from 5
+to about 60k particles with spheres (59k runs at 0.98×) and about 55k with
+smooth surfaces (54k at 0.99×, 59k at 0.95×; 1274 × 1076 canvas). All four
+demo scenes (19k–53k particles) run at 1.00× real time with surfaces on,
+97 fps for the 53k jelly drop and the 165 fps display cap for the rest. Stable: jelly E from 5
 to 3000 (dt down to 1.17e-4), ν = 0.48, η from 0 to 0.06, four 15 m/s
 snowballs with four jelly drops, and the collider dragged at 4 m/s.
 

@@ -20,6 +20,7 @@ async function main(): Promise<void> {
   const sim = await MPM3D.create(device, {}, 400_000);
   const renderer = await createParticleRenderer(device, format, sim.particleBuffer, {
     grid: { buffer: sim.gridVBuffer, resolution: sim.N, rho: sim.params.rho },
+    surfaces: true,
   });
 
   const settings = {
@@ -86,6 +87,7 @@ async function main(): Promise<void> {
   fScene.add(settings, 'dropJelly').name('drop jelly');
   fScene.add(settings, 'throwSnowball').name('throw snowball');
   fScene.add(settings, 'throwSpeed', 1, 15, 0.5).name('throw speed');
+  fScene.add(renderer, 'surfaces').name('smooth surfaces');
   const fSim = gui.addFolder('Simulation');
   fSim.add(settings, 'paused').listen();
   fSim.add(settings, 'realTime').name('real time');

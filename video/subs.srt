@@ -51,61 +51,69 @@ which needs a three-by-three SVD on the GPU.
 Snow is plastic: it packs under compression and crumbles under stretching.
 
 14
-00:00:43,300 --> 00:00:46,710
-For rendering, each particle is drawn as a sphere impostor:
+00:00:43,300 --> 00:00:47,044
+For rendering, we rebuild a smooth surface in screen space:
 
 15
-00:00:46,760 --> 00:00:50,863
-a flat quad that shades like a sphere and writes correct depth.
+00:00:47,094 --> 00:00:49,700
+particle depths are blurred into one surface,
 
 16
-00:00:50,913 --> 00:00:52,939
-A shadow map adds the shadows,
+00:00:49,750 --> 00:00:52,735
+so snow looks packed and jelly looks glassy,
 
 17
-00:00:52,989 --> 00:00:57,437
-and you can orbit and zoom the camera freely while the simulation runs.
+00:00:52,785 --> 00:00:54,252
+bending and absorbing light.
 
 18
+00:00:54,302 --> 00:00:56,149
+A shadow map adds shadows,
+
+19
+00:00:56,199 --> 00:00:59,564
+and you can orbit the camera while it runs.
+
+20
 00:01:01,300 --> 00:01:02,401
 Everything is interactive.
 
-19
+21
 00:01:02,451 --> 00:01:06,622
 Shift-drag the sphere and it plows a trench through the snow.
 
-20
+22
 00:01:06,672 --> 00:01:10,075
 Press S to throw a snowball from the camera,
 
-21
+23
 00:01:10,125 --> 00:01:13,144
 or J to drop a block of jelly.
 
-22
+24
 00:01:13,194 --> 00:01:16,597
 Sliders change stiffness, hardening and friction while it runs,
 
-23
+25
 00:01:16,647 --> 00:01:20,050
 and the time step adapts automatically to stay stable.
 
-24
-00:01:26,300 --> 00:01:27,921
+26
+00:01:26,300 --> 00:01:27,942
 On a laptop GPU,
 
-25
-00:01:27,971 --> 00:01:33,350
-the simulation keeps up with real time up to about sixty thousand particles.
-
-26
-00:01:33,400 --> 00:01:38,362
-That's fourteen times faster per particle than our single-threaded 2D CPU version.
-
 27
-00:01:38,412 --> 00:01:41,703
-Try the live demo in Chrome or Edge.
+00:01:27,992 --> 00:01:33,441
+the simulation keeps up with real time up to about fifty-five thousand particles.
 
 28
-00:01:41,753 --> 00:01:42,956
+00:01:33,491 --> 00:01:38,518
+That's fourteen times faster per particle than our single-threaded 2D CPU version.
+
+29
+00:01:38,568 --> 00:01:41,902
+Try the live demo in Chrome or Edge.
+
+30
+00:01:41,952 --> 00:01:43,171
 Thanks for watching!

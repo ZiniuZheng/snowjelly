@@ -32,7 +32,9 @@ app/                        Vite root
   src/common/particleFormat.ts   shared particle buffer format (read docs/particle-format.md)
   src/gpu/device.ts         WebGPU init helpers
   src/gpu/main.ts           gpu.html: layout and SVD self-tests
-  src/gpu/renderer.ts       particle renderer: sphere impostors, orbit camera, walls, shadow map
+  src/gpu/renderer.ts       renderer: sphere impostors, orbit camera, walls, shadow map
+  src/gpu/surfaces.ts       screen-space surfaces: per-material depth, blur, jelly thickness, composite
+  src/gpu/sceneShader.ts    WGSL shared by both (scene uniforms, lighting, shadow lookup)
   src/sim3d/mpm3d.wgsl.ts   3D MLS-MPM compute kernels (P2G, grid update, G2P, snow plasticity)
   src/sim3d/mpm3d.ts        solver host code: buffers, pipelines, parameters
   src/sim3d/scenes3d.ts     particle seeding and the four demo scenes
