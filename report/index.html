@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snowjelly: Final Report | CS 184 Fall 2026</title>
+<style>
+  :root {
+    --ink: #1c2530;
+    --muted: #5b6875;
+    --line: #d9e0e7;
+    --paper: #ffffff;
+    --wash: #f3f7fa;
+    --snow: #2f6f9f;
+    --jelly: #c2476b;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--wash);
+    color: var(--ink);
+    font: 15px/1.55 "Helvetica Neue", Helvetica, Arial, sans-serif;
+  }
+  main {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 48px 40px 64px;
+    background: var(--paper);
+    min-height: 100vh;
+  }
+  header { border-bottom: 3px solid var(--ink); padding-bottom: 16px; margin-bottom: 4px; }
+  .eyebrow {
+    font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--muted); margin: 0 0 8px;
+  }
+  h1 { font-size: 36px; line-height: 1.1; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h1 .s { color: var(--snow); }
+  h1 .j { color: var(--jelly); }
+  .subtitle { font-size: 18px; color: var(--muted); margin: 0 0 10px; }
+  .byline { margin: 0; font-size: 14px; }
+  .links { margin-left: 14px; }
+  .links a { margin-right: 12px; }
+  .small { font-size: 12.5px; color: var(--muted); }
+  .refs { font-size: 13.5px; }
+  h2 {
+    font-size: 21px; margin: 30px 0 10px; padding-top: 6px;
+    border-top: 1px solid var(--line);
+  }
+  h3 { font-size: 16px; margin: 18px 0 6px; }
+  p { margin: 0 0 11px; }
+  ul, ol { margin: 0 0 11px; padding-left: 22px; }
+  li { margin-bottom: 4px; }
+  a { color: var(--snow); }
+  .eq {
+    font-family: "Cambria Math", "STIX Two Math", "Times New Roman", serif; font-size: 16px;
+    background: var(--wash); padding: 8px 14px; margin: 0 0 11px; border-left: 3px solid var(--snow);
+    line-height: 1.7;
+  }
+  .eq var { font-style: italic; }
+  figure { margin: 14px 0 16px; }
+  figure img { width: 100%; display: block; border-radius: 3px; }
+  figcaption { font-size: 13px; color: var(--muted); margin-top: 5px; }
+  figcaption b { color: var(--ink); }
+  table { width: 100%; border-collapse: collapse; margin: 0 0 12px; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: 6px 9px; border-bottom: 1px solid var(--line); }
+  th { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); border-bottom: 2px solid var(--ink); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+  .chart text { font: 11px "Helvetica Neue", Helvetica, Arial, sans-serif; fill: var(--muted); }
+  .chart .label { fill: var(--ink); }
+  .chart .pt:hover { r: 6; }
+  .note { background: var(--wash); padding: 10px 14px; border-left: 3px solid var(--jelly); }
+  .todo { background: #fff4d6; padding: 2px 6px; border-radius: 3px; }
+  footer { margin-top: 36px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+  @media (max-width: 700px) {
+    main { padding: 28px 18px 40px; }
+    h1 { font-size: 28px; }
+    .two { grid-template-columns: 1fr; }
+  }
+  @media print {
+    @page { size: letter; margin: 0.5in 0.6in; }
+    body { background: #fff; font-size: 9.6pt; line-height: 1.42; }
+    main { max-width: none; padding: 0; min-height: 0; }
+    h1 { font-size: 24pt; }
+    h2 { font-size: 13pt; break-after: avoid; margin-top: 14px; }
+    h3 { font-size: 10.5pt; break-after: avoid; margin-top: 10px; }
+    p, li { orphans: 3; widows: 3; }
+    figure, tr, .eq, .note, .chart { break-inside: avoid; }
+    figure { margin: 8px 0 10px; }
+    figcaption { font-size: 8.5pt; }
+    .refs { font-size: 8pt; columns: 2; column-gap: 22px; }
+    .refs li { break-inside: avoid; }
+    .small { font-size: 8pt; }
+    .eq { font-size: 10.5pt; padding: 5px 10px; line-height: 1.6; }
+    table { font-size: 8.8pt; }
+    a { color: var(--ink); text-decoration: none; }
+    .eq, .note, .todo { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <p class="eyebrow">CS 184 Final Project Report · Fall 2026</p>
+  <h1><span class="s">Snow</span><span class="j">jelly</span></h1>
+  <p class="subtitle">Real-Time Snow and Jelly Simulation with MLS-MPM on WebGPU</p>
+  <p class="byline">Ziniu Zheng · Ruize Zheng · Ian Yang · Michael Kenneth Rodriguez-Thayer
+    <span class="links">
+      <a href="https://ziniuzheng.github.io/snowjelly/demo/sim3d.html">Live demo</a>
+      <a href="https://github.com/ZiniuZheng/snowjelly">Source code</a>
+      <span class="todo">Video: link to be added</span>
+    </span>
+  </p>
+</header>
+
+<h2>Abstract</h2>
+<p>Snowjelly is an interactive 3D snow and jelly simulator that runs in a browser tab on WebGPU. One Moving Least Squares Material Point Method (MLS-MPM) solver, written as three WGSL compute kernels, drives both materials; only the stress model differs. Jelly is fixed corotated hyperelastic, so it squashes and springs back. Snow adds Stomakhin et al.'s plasticity with hardening, so it packs, cracks, and stays deformed. Users orbit the camera, throw snowballs, drop jelly, drag a sphere through the material, and tune parameters live. On a laptop GPU it runs 55k particles at 54 fps with 40 substeps per frame, conserves mass exactly, and drifts in momentum by only 9×10<sup>−5</sup> despite fixed-point atomics.</p>
+
+<h2>Technical Approach</h2>
+<h3>Solver</h3>
+<p>The domain is the unit cube on a 64<sup>3</sup> grid (Δ<var>x</var> = 1/64), with 2 particles per cell per axis. A 144-byte particle record (position, velocity, APIC matrix <var>C</var>, elastic deformation gradient <var>F</var>, plastic volume ratio <var>J</var><sub>P</sub>, mass, volume, material) is shared by the host, solver, and renderer. Following Hu et al. (2018), each substep (Δ<var>t</var> = 2×10<sup>−4</sup> s) runs three dispatches with quadratic B-spline weights <var>w</var><sub>ip</sub> over 3×3×3 nodes:</p>
+<div class="eq">
+  <b>P2G</b> &nbsp; <var>m</var><sub>i</sub> = Σ<sub>p</sub> <var>w</var><sub>ip</sub><var>m</var><sub>p</sub>, &nbsp;
+  (<var>m</var><b>v</b>)<sub>i</sub> = Σ<sub>p</sub> <var>w</var><sub>ip</sub> [ <var>m</var><sub>p</sub><b>v</b><sub>p</sub> + ( <var>m</var><sub>p</sub><var>C</var><sub>p</sub> − (4Δ<var>t</var>/Δ<var>x</var><sup>2</sup>) <var>V</var><sub>p</sub><sup>0</sup> <var>P</var>(<var>F</var><sub>p</sub>) <var>F</var><sub>p</sub><sup>T</sup> ) (<b>x</b><sub>i</sub> − <b>x</b><sub>p</sub>) ]<br>
+  <b>Grid</b> &nbsp; <b>v</b><sub>i</sub> = (<var>m</var><b>v</b>)<sub>i</sub> / <var>m</var><sub>i</sub> + Δ<var>t</var> <b>g</b>, then collider, walls, and floor friction<br>
+  <b>G2P</b> &nbsp; <b>v</b><sub>p</sub> = Σ<sub>i</sub> <var>w</var><sub>ip</sub><b>v</b><sub>i</sub>, &nbsp;
+  <var>C</var><sub>p</sub> = (4/Δ<var>x</var><sup>2</sup>) Σ<sub>i</sub> <var>w</var><sub>ip</sub><b>v</b><sub>i</sub>(<b>x</b><sub>i</sub> − <b>x</b><sub>p</sub>)<sup>T</sup>, &nbsp;
+  <b>x</b><sub>p</sub> += Δ<var>t</var> <b>v</b><sub>p</sub>, &nbsp; <var>F</var><sub>p</sub> ← (<var>I</var> + Δ<var>t</var> <var>C</var><sub>p</sub>) <var>F</var><sub>p</sub>
+</div>
+<p><b>Scatter with integer atomics.</b> In P2G many threads add into the same node, and WGSL only has 32-bit integer atomics. Each contribution <var>q</var> is added as round(<var>q</var>·<var>s</var>) to four <code>i32</code> slots per node (momentum and mass). The grid kernel divides momentum by mass, so <var>s</var> cancels, then zeroes the slots for the next substep, so no clear pass is needed. <b>Boundaries:</b> nodes within three cells of a wall lose their outward velocity, and the floor applies Coulomb friction. The user's sphere is kinematic: at nodes inside it, velocity moving into the sphere (relative to its own velocity) is removed, so it pushes and carves material.</p>
+
+<h3>Materials</h3>
+<p><b>Jelly</b> uses fixed corotated stress <var>P</var> = 2μ(<var>F</var> − <var>R</var>) + λ(<var>J</var> − 1)<var>J</var><var>F</var><sup>−T</sup> with <var>R</var> = <var>UV</var><sup>T</sup> (<var>E</var> = 600, ν = 0.3). <b>Snow</b> (Stomakhin et al. 2013) uses the same stress plus a plastic step after G2P:</p>
+<div class="eq">
+  <var>F</var> = <var>U</var>Σ<var>V</var><sup>T</sup>, &nbsp; Σ̂ = clamp(Σ, 1 − θ<sub>c</sub>, 1 + θ<sub>s</sub>), &nbsp; <var>J</var><sub>P</sub> ← <var>J</var><sub>P</sub> det Σ / det Σ̂, &nbsp; <var>F</var> ← <var>U</var>Σ̂<var>V</var><sup>T</sup><br>
+  (μ, λ) = (μ<sub>0</sub>, λ<sub>0</sub>) · clamp(e<sup>ξ(1 − <var>J</var><sub>P</sub>)</sup>, 0.1, 4)
+</div>
+<p>We use ξ = 10, θ<sub>s</sub> = 7.5×10<sup>−3</sup>, and θ<sub>c</sub> = 3.5×10<sup>−2</sup>. With the paper's θ<sub>c</sub> = 2.5×10<sup>−2</sup>, our snowball packed into a dense lump; with 5×10<sup>−2</sup> it sprayed into a thin sheet; 3.5×10<sup>−2</sup> splats and crumbles. Both models need an SVD of every particle's <var>F</var> on every substep. We wrote a two-sided (Kogbetliantz) Jacobi 3×3 SVD in WGSL (six sweeps, rotations <var>U</var>, <var>V</var> with det +1, sign on the smallest singular value). A GPU self-test on 522 matrices gives a maximum reconstruction error of 2.8×10<sup>−6</sup>.</p>
+
+<h3>Rendering and interaction</h3>
+<p>The renderer reads the solver's buffer directly. Each particle is a camera-facing quad whose fragment shader reconstructs the sphere, writes its true depth, and shades it (Blinn-Phong, glossier on jelly) with a 2048<sup>2</sup> shadow map and 3×3 PCF. The box's inner walls are drawn only where they face the camera and receive shadows. Drag orbits, the wheel zooms, Shift+drag moves the sphere, and S throws a snowball along the view direction. A panel sets material parameters, gravity, friction, substeps, and particle density.</p>
+
+<h3>Problems and lessons</h3>
+<ul>
+  <li><b>NaN from atan2(0, 0).</b> A particle at rest has <var>F</var> = <var>I</var>, so the SVD's Jacobi angle is atan2(0, 0). That is undefined in WGSL, and on our GPU it produced NaN. Random test matrices never hit it. We guard it and added identity and diagonal cases to the test. Lesson: test the inputs the simulation actually produces.</li>
+  <li><b>Fixed-point drift.</b> Our first scale <var>s</var> lost 2×10<sup>−3</sup> of total momentum per 1000 substeps. The drift fell in proportion to <var>s</var> (10× scale, 23× less drift), which pointed to rounding at low-mass surface nodes. Now <var>s</var> = 10<sup>7</sup>/(ρΔ<var>x</var><sup>3</sup>), still 3.5× below <code>i32</code> overflow in the worst case.</li>
+  <li><b>An "energy gain" that wasn't.</b> Jelly hitting snow seemed to launch particles. Kinetic energy did not grow: APIC jelly is simply nearly elastic. Measuring before fixing kept a correct solver intact. Overall, a 2D CPU float64 reference written first let us validate the transfers and stress models before the GPU port.</li>
+</ul>
+
+<h2>Results</h2>
+<figure>
+  <img src="img/snowball.jpg" alt="Four frames of a snowball hitting a wall, splatting, and falling to the floor as crumbled snow.">
+  <figcaption><b>Figure 1. Snowball vs wall</b> (19k particles, 8 m/s), t = 0.09, 0.13, 0.25, 0.6 s. Snow at the contact compacts to <var>J</var><sub>P</sub> ≈ 0.2, and the ball rebounds at only 8% of its impact speed, then cracks, slides down, and lands as a crumbled pile.</figcaption>
+</figure>
+<figure>
+  <img src="img/jelly-vs-snow.jpg" alt="A jelly cube and a snow cube dropped side by side; the jelly bounces high while the snow lands and stays put.">
+  <figcaption><b>Figure 2. Same shape, two materials</b> (35k particles), t = 0.3, 0.6, 1.5, 5 s, both dropped 0.6 m from rest. The jelly bounces back up 78% of the drop height and recovers its rest shape (1% residual strain at rest). The snow stops dead and stays compacted: height 0.198 → 0.180, mean <var>J</var><sub>P</sub> 0.91.</figcaption>
+</figure>
+<figure>
+  <img src="img/interaction.jpg" alt="A sphere dragged through a snow slab breaks it in two; a snowball thrown from the camera splatters on a jelly cube.">
+  <figcaption><b>Figure 3. Interaction.</b> Left: the sphere, dragged through a snow slab at 1 m/s, cracks it and carves a groove that stays. Right: a snowball thrown from the camera splats on a jelly block.</figcaption>
+</figure>
+
+<div class="two">
+<div>
+  <svg class="chart" viewBox="0 0 410 250" role="img" aria-labelledby="perf-title perf-desc">
+    <title id="perf-title">GPU time per substep vs particle count</title>
+    <desc id="perf-desc">Time per substep grows almost linearly, from 0.13 ms at 6,859 particles to 1.40 ms at 195,112 particles. The 30 fps budget is 0.83 ms per substep, reached at about 110k particles.</desc>
+    <g stroke="#e6ebf0" stroke-width="1">
+      <line x1="46" x2="390" y1="210" y2="210" stroke="#9aa6b2"/>
+      <line x1="46" x2="390" y1="144.7" y2="144.7"/>
+      <line x1="46" x2="390" y1="79.3" y2="79.3"/>
+      <line x1="46" x2="390" y1="14" y2="14"/>
+    </g>
+    <g text-anchor="end">
+      <text x="40" y="213.5">0</text><text x="40" y="148.2">0.5</text><text x="40" y="82.8">1.0</text><text x="40" y="17.5">1.5 ms</text>
+    </g>
+    <g text-anchor="middle">
+      <text x="46" y="226">0</text><text x="132" y="226">50k</text><text x="218" y="226">100k</text><text x="304" y="226">150k</text><text x="390" y="226">200k</text>
+      <text x="218" y="244">particles</text>
+    </g>
+    <line x1="46" x2="390" y1="101.1" y2="101.1" stroke="#5b6875" stroke-width="1.2" stroke-dasharray="4 4"/>
+    <text x="50" y="96" class="label">30 fps budget (40 substeps / frame)</text>
+    <polyline fill="none" stroke="#2f6f9f" stroke-width="2" stroke-linejoin="round"
+      points="57.8,193.7 87.9,178.6 140.4,151.9 236.2,101.8 381.9,26.8"/>
+    <g fill="#2f6f9f" stroke="#fff" stroke-width="2">
+      <circle class="pt" cx="57.8" cy="193.7" r="4.5"><title>6,859 particles: 0.125 ms/substep, 182 fps</title></circle>
+      <circle class="pt" cx="87.9" cy="178.6" r="4.5"><title>24,389 particles: 0.240 ms/substep, 99 fps</title></circle>
+      <circle class="pt" cx="140.4" cy="151.9" r="4.5"><title>54,872 particles: 0.445 ms/substep, 54 fps</title></circle>
+      <circle class="pt" cx="236.2" cy="101.8" r="4.5"><title>110,592 particles: 0.828 ms/substep, 29 fps</title></circle>
+      <circle class="pt" cx="381.9" cy="26.8" r="4.5"><title>195,112 particles: 1.402 ms/substep, 17 fps</title></circle>
+    </g>
+    <text x="146" y="167" class="label">55k · 54 fps</text>
+    <text x="242" y="119" class="label">110k · 29 fps</text>
+    <text x="372" y="30" class="label" text-anchor="end">195k · 17 fps</text>
+  </svg>
+</div>
+<div>
+  <table>
+    <thead><tr><th class="num">Particles</th><th class="num">ms / substep</th><th class="num">ms / render</th><th class="num">fps</th></tr></thead>
+    <tbody>
+      <tr><td class="num">6,859</td><td class="num">0.125</td><td class="num">0.36</td><td class="num">182</td></tr>
+      <tr><td class="num">24,389</td><td class="num">0.240</td><td class="num">0.49</td><td class="num">99</td></tr>
+      <tr><td class="num">54,872</td><td class="num">0.445</td><td class="num">0.57</td><td class="num">54</td></tr>
+      <tr><td class="num">110,592</td><td class="num">0.828</td><td class="num">1.05</td><td class="num">29</td></tr>
+      <tr><td class="num">195,112</td><td class="num">1.402</td><td class="num">1.75</td><td class="num">17</td></tr>
+    </tbody>
+  </table>
+  <p class="small">A jelly block at 1–3 particles per cell per axis; 64<sup>3</sup> grid, 40 substeps per frame, 1200×900 canvas, NVIDIA Ampere laptop GPU, Chrome. Median of three runs (±10%).</p>
+</div>
+</div>
+<p><b>Performance.</b> We targeted 20k particles at 30 fps. 24k particles run at 99 fps, 55k at 54 fps, and the 30 fps budget is reached near 110k. Cost is close to linear in particle count, because the transfers dominate and P2G is limited by atomic adds. Per particle per substep, the 3D GPU solver takes 8.1 ns, against 107 ns for our single-threaded 2D CPU reference (13× faster while touching 27 nodes instead of 9). At 54 fps the simulation runs at about 0.4× real time.</p>
+<p><b>Correctness and stability.</b> In a mid-air collision of two jelly blocks with no gravity, mass is conserved exactly and momentum drifts by 8.7×10<sup>−5</sup> over 1000 substeps. Every demo scene stays finite and inside the domain for 3 s. Jelly (<var>E</var> = 600) is stable up to Δ<var>t</var> = 7×10<sup>−4</sup> and blows up at 8×10<sup>−4</sup>; the CFL estimate Δ<var>x</var>/<var>c</var> is 5.5×10<sup>−4</sup>. Snow stays stable up to 1.5×10<sup>−3</sup>, because the clamp bounds its stress. The demo page reproduces every number here from its "run solver checks" and "run benchmark" buttons.</p>
+
+<h2>References</h2>
+<ol class="refs">
+  <li>A. Stomakhin, C. Schroeder, L. Chai, J. Teran, A. Selle. A Material Point Method for Snow Simulation. <i>ACM TOG (SIGGRAPH)</i>, 2013.</li>
+  <li>Y. Hu, Y. Fang, Z. Ge, Z. Qu, Y. Zhu, A. Pradhana, C. Jiang. A Moving Least Squares Material Point Method with Displacement Discontinuity and Two-Way Rigid Body Coupling. <i>ACM TOG (SIGGRAPH)</i>, 2018.</li>
+  <li>C. Jiang, C. Schroeder, A. Selle, J. Teran, A. Stomakhin. The Affine Particle-In-Cell Method. <i>ACM TOG (SIGGRAPH)</i>, 2015.</li>
+  <li>C. Jiang, C. Schroeder, J. Teran, A. Stomakhin, A. Selle. The Material Point Method for Simulating Continuous Media Phenomena. <i>SIGGRAPH Courses</i>, 2016.</li>
+  <li>nialltl. <a href="https://nialltl.neocities.org/articles/mpm_guide">Incremental MPM</a>, an MLS-MPM tutorial.</li>
+  <li>matsuoka-601. <a href="https://github.com/matsuoka-601/webgpu-ocean">WebGPU-Ocean</a>. Consulted for the idea of fixed-point atomics in P2G; no code was taken.</li>
+</ol>
+
+<h2>Contributions</h2>
+<ul>
+  <li><b>Ziniu Zheng</b>: project setup and shared particle format, 2D CPU reference, the 3D GPU solver (atomics P2G, grid update, colliders, G2P, snow plasticity), camera, shadows, interaction, demo scenes, checks and benchmark, deployment, and this report.</li>
+  <li><b>Ruize Zheng</b>: the fixed corotated model and its checks, and the 3×3 SVD (CPU prototype, WGSL port, GPU self-test).</li>
+  <li><b>Ian Yang</b>: the WebGPU particle renderer (sphere impostors with per-pixel depth and lighting) that the final renderer builds on.</li>
+  <li><b>Michael Kenneth Rodriguez-Thayer</b>: the milestone web page and slides; <span class="todo">final video and slides: to be confirmed</span>.</li>
+</ul>
+
+<footer>CS 184: Computer Graphics and Imaging, UC Berkeley, Fall 2026 · Snowjelly team</footer>
+</main>
+</body>
+</html>

@@ -45,6 +45,12 @@ async function main(): Promise<void> {
     sim.clear();
     const scene = SCENES_3D.find((s) => s.name === settings.scene) ?? SCENES_3D[0];
     spawn((b) => scene.build(b));
+    sim.collider.active = !!scene.collider;
+    if (scene.collider) {
+      sim.collider.center.splice(0, 3, ...scene.collider.center);
+      sim.collider.radius = scene.collider.radius;
+    }
+    sim.collider.velocity.fill(0);
   }
 
   /** Launches a snowball from the camera along the view direction. */
@@ -80,8 +86,8 @@ async function main(): Promise<void> {
   fSim.add(sim.params, 'gravity', 0, 30, 0.1);
   fSim.add(sim.params, 'friction', 0, 1, 0.01).name('floor friction');
   const fCollider = gui.addFolder('Sphere collider');
-  fCollider.add(sim.collider, 'active').name('enabled');
-  fCollider.add(sim.collider, 'radius', 0.04, 0.2, 0.005);
+  fCollider.add(sim.collider, 'active').name('enabled').listen();
+  fCollider.add(sim.collider, 'radius', 0.04, 0.2, 0.005).listen();
   fCollider.add(sim.collider.center, 1, 0.05, 0.9, 0.01).name('height').listen();
   const fJelly = gui.addFolder('Jelly');
   fJelly.add(sim.params, 'jellyE', 100, 3000, 10).name("Young's E");

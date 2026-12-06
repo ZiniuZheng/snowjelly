@@ -4,6 +4,7 @@ Real-time snow and jelly simulation with MLS-MPM in the browser, on WebGPU.
 CS 184 Fall 2026 final project. Proposal: https://ziniuzheng.github.io/snowjelly/
 
 **Live demo:** https://ziniuzheng.github.io/snowjelly/demo/sim3d.html (Chrome or Edge with WebGPU).
+**Final report:** https://ziniuzheng.github.io/snowjelly/report/ (source in `report/`).
 Drag to orbit, wheel to zoom, Shift+drag to move the sphere collider;
 keys: Space pause, R reset, J drop jelly, S throw a snowball from the camera.
 
@@ -43,6 +44,7 @@ app/                        Vite root
 docs/particle-format.md     particle buffer format spec
 scripts/check-mpm2d.mjs     headless solver checks
 demo/                       built site for GitHub Pages (npm run build:pages)
+report/                     final report page (plain HTML, figures in report/img)
 ```
 
 ## Working together
