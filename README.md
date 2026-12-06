@@ -3,6 +3,10 @@
 Real-time snow and jelly simulation with MLS-MPM in the browser, on WebGPU.
 CS 184 Fall 2026 final project. Proposal: https://ziniuzheng.github.io/snowjelly/
 
+**Live demo:** https://ziniuzheng.github.io/snowjelly/demo/sim3d.html (Chrome or Edge with WebGPU).
+Drag to orbit, wheel to zoom, Shift+drag to move the sphere collider;
+keys: Space pause, R reset, J drop jelly, S throw a snowball from the camera.
+
 ## Run it
 
 Needs Node 20+ and a WebGPU browser (recent Chrome or Edge) for the GPU pages.
@@ -12,26 +16,33 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
+- `http://localhost:5173/sim3d.html`: the 3D GPU simulator (three demo scenes, sliders, "run solver checks", "run benchmark").
 - `http://localhost:5173/cpu2d.html`: 2D CPU MLS-MPM reference with jelly. Drag on the canvas to push things; "save PNG" writes to `screenshots/`.
-- `http://localhost:5173/gpu.html`: WebGPU skeleton (device setup, particle buffer, layout and 3x3 SVD self-tests).
+- `http://localhost:5173/gpu.html`: WebGPU self-tests (particle layout, 3x3 SVD) and a static render.
 
-Other scripts: `npm run typecheck`, `npm run build` (outputs `dist/`), `node scripts/check-mpm2d.mjs` (headless solver checks: stress sanity, momentum conservation, stability), `node scripts/check-svd3.mjs` (3x3 SVD prototype: reconstruction, orthogonality, det and sign convention).
+Other scripts: `npm run typecheck`, `npm run build` (outputs `dist/`), `npm run build:pages` (rebuilds `demo/`, which GitHub Pages serves; commit it after changing the app), `node scripts/check-mpm2d.mjs` (headless solver checks: stress sanity, momentum conservation, stability), `node scripts/check-svd3.mjs` (3x3 SVD prototype: reconstruction, orthogonality, det and sign convention).
 
 ## Layout
 
 ```
 index.html                  proposal page (served by GitHub Pages, leave it at the root)
 app/                        Vite root
-  cpu2d.html, gpu.html      entry pages
+  sim3d.html, cpu2d.html, gpu.html   entry pages
   src/common/particleFormat.ts   shared particle buffer format (read docs/particle-format.md)
   src/gpu/device.ts         WebGPU init helpers
-  src/gpu/main.ts           WebGPU page: add render/compute passes here
+  src/gpu/main.ts           gpu.html: layout and SVD self-tests
+  src/gpu/renderer.ts       particle renderer: sphere impostors, orbit camera, walls, shadow map
+  src/sim3d/mpm3d.wgsl.ts   3D MLS-MPM compute kernels (P2G, grid update, G2P, snow plasticity)
+  src/sim3d/mpm3d.ts        solver host code: buffers, pipelines, parameters
+  src/sim3d/scenes3d.ts     particle seeding and the three demo scenes
+  src/sim3d/checks.ts       solver checks and benchmark (numbers in docs/performance.md)
   src/sim2d/mpm2d.ts        2D CPU MLS-MPM solver (APIC, quadratic B-splines)
   src/sim2d/materials2d.ts  2D stress models (neo-Hookean, fixed corotated)
   src/sim3d/svd3.ts         3x3 SVD CPU prototype (two-sided Kogbetliantz Jacobi)
   src/gpu/svd3.wgsl.ts      the same 3x3 SVD in WGSL, exercised by a self-test on gpu.html
 docs/particle-format.md     particle buffer format spec
 scripts/check-mpm2d.mjs     headless solver checks
+demo/                       built site for GitHub Pages (npm run build:pages)
 ```
 
 ## Working together
