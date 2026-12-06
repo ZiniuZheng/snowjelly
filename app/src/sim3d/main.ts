@@ -23,6 +23,10 @@ async function main(): Promise<void> {
   const settings = {
     scene: SCENES_3D[0].name,
     paused: false,
+    /** Match simulated time to wall-clock time (up to maxSubsteps per frame). */
+    realTime: true,
+    maxSubsteps: 48,
+    /** Fixed substeps per frame when realTime is off; also the benchmark setting. */
     substepsPerFrame: 40,
     particlesPerCell: 2,
     throwSpeed: 8,
@@ -82,7 +86,11 @@ async function main(): Promise<void> {
   fScene.add(settings, 'throwSpeed', 1, 15, 0.5).name('throw speed');
   const fSim = gui.addFolder('Simulation');
   fSim.add(settings, 'paused').listen();
-  fSim.add(settings, 'substepsPerFrame', 1, 200, 1).name('substeps / frame');
+  fSim.add(settings, 'realTime').name('real time');
+  fSim.add(settings, 'maxSubsteps', 8, 200, 1).name('max substeps / frame');
+  fSim.add(settings, 'substepsPerFrame', 1, 200, 1).name('substeps / frame (fixed)');
+  fSim.add(sim.params, 'autoDt').name('auto dt (CFL)');
+  fSim.add(sim.params, 'cfl', 0.1, 1.5, 0.05).name('CFL number');
   fSim.add(sim.params, 'gravity', 0, 30, 0.1);
   fSim.add(sim.params, 'friction', 0, 1, 0.01).name('floor friction');
   const fCollider = gui.addFolder('Sphere collider');
@@ -116,13 +124,15 @@ async function main(): Promise<void> {
       const wasPaused = settings.paused;
       settings.paused = true;
       statusEl.textContent = 'running benchmark...';
-      const { runBenchmark, formatBenchmark } = await import('./checks');
+      const { runBenchmark, formatBenchmark, profileKernels, formatProfile } = await import('./checks');
       const rows = await runBenchmark(sim, () => {
         const enc = device.createCommandEncoder();
         renderer.render(enc, context.getCurrentTexture().createView(), canvas.width, canvas.height, sim.count);
         device.queue.submit([enc.finish()]);
       }, undefined, settings.substepsPerFrame);
+      const profile = await profileKernels(sim);
       statusEl.textContent = `${formatBenchmark(rows, settings.substepsPerFrame)}
+${formatProfile(profile)}
 ` +
         `canvas ${canvas.width}x${canvas.height} · ${describeAdapter(adapter)}`;
       console.table(rows);
@@ -193,9 +203,8 @@ async function main(): Promise<void> {
   });
 
   /** Moves the collider toward the drag target and gives the solver its velocity. */
-  function updateCollider(): void {
+  function updateCollider(frameTime = settings.substepsPerFrame * sim.params.dt): void {
     const c = sim.collider;
-    const frameTime = settings.substepsPerFrame * sim.params.dt;
     if (colliderTarget && !settings.paused) {
       // Limit the speed so the sphere pushes material instead of teleporting through it.
       const maxStep = 8 * frameTime;
@@ -216,16 +225,24 @@ async function main(): Promise<void> {
 
   // ---------------- loop ----------------
   let fps = 60;
+  let simSpeed = 1;
+  let substeps = settings.substepsPerFrame;
   let last = performance.now();
   function frame(now: number): void {
+    const elapsed = Math.min(now - last, 50) / 1000; // cap: a stalled tab must not trigger a huge catch-up
     fps = 0.95 * fps + 0.05 * (1000 / Math.max(1, now - last));
     last = now;
     resizeCanvasToDisplaySize(canvas);
     const encoder = device.createCommandEncoder();
-    updateCollider();
+    const dt = sim.params.autoDt ? sim.stableDt() : sim.params.dt;
+    substeps = settings.realTime
+      ? Math.max(1, Math.min(settings.maxSubsteps, Math.round(elapsed / dt)))
+      : settings.substepsPerFrame;
+    updateCollider(substeps * dt);
     if (!settings.paused) {
       sim.writeParams();
-      sim.encode(encoder, settings.substepsPerFrame);
+      sim.encode(encoder, substeps);
+      if (elapsed > 0) simSpeed = 0.95 * simSpeed + 0.05 * ((substeps * dt) / elapsed);
     }
     renderer.render(encoder, context.getCurrentTexture().createView(), canvas.width, canvas.height, sim.count);
     device.queue.submit([encoder.finish()]);
@@ -236,8 +253,9 @@ async function main(): Promise<void> {
   function updateHud(): void {
     hud.innerHTML = `<b>Snowjelly · 3D MLS-MPM on WebGPU</b>\n` +
       `${sim.count.toLocaleString('en-US')} particles · ${sim.N}³ grid · ` +
-      `${settings.substepsPerFrame} substeps/frame (dt ${sim.params.dt.toExponential(0)} s)\n` +
-      `${fps.toFixed(0)} fps · sim t = ${sim.time.toFixed(2)} s${settings.paused ? ' · paused' : ''}\n${HELP}`;
+      `${substeps} substeps/frame (dt ${sim.params.dt.toExponential(1)} s)\n` +
+      `${fps.toFixed(0)} fps · ${simSpeed.toFixed(2)}× real time · sim t = ${sim.time.toFixed(2)} s` +
+      `${settings.paused ? ' · paused' : ''}\n${HELP}`;
   }
 
   /**

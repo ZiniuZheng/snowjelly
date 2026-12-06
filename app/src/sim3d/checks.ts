@@ -58,8 +58,13 @@ export interface CheckReport {
 
 export async function runSolverChecks(sim: MPM3D): Promise<CheckReport> {
   const gravity = sim.params.gravity;
+  const autoDt = sim.params.autoDt;
   try {
+    // Fixed dt: 1000 substeps must stay short enough (0.2 s) that the
+    // blocks collide with each other but never reach a wall.
     sim.params.gravity = 0;
+    sim.params.autoDt = false;
+    sim.params.dt = 2e-4;
     sim.clear();
     const b = new ParticleBuilder(sim.dx, sim.params.rho, 3);
     b.box([0.38, 0.5, 0.5], [0.16, 0.16, 0.16], 0, [1.0, 0.2, 0.1]);
@@ -79,13 +84,14 @@ export async function runSolverChecks(sim: MPM3D): Promise<CheckReport> {
     };
 
     sim.params.gravity = gravity;
+    sim.params.autoDt = autoDt;
     const scenes: CheckReport['scenes'] = [];
     for (const scene of SCENES_3D) {
       sim.clear();
       const sb = new ParticleBuilder(sim.dx, sim.params.rho);
       scene.build(sb);
       sim.addParticles(sb.build());
-      const ms = await run(sim, Math.round(3 / sim.params.dt));
+      const ms = await run(sim, Math.round(3 / (sim.params.autoDt ? sim.stableDt() : sim.params.dt)));
       const st = stats(await sim.readParticles());
       scenes.push({ name: scene.name, particles: sim.count, nonFinite: st.nonFinite, minY: st.minY, maxSpeed: st.maxSpeed, msPerSubstep: ms });
     }
@@ -94,6 +100,7 @@ export async function runSolverChecks(sim: MPM3D): Promise<CheckReport> {
     return { conservation, scenes, pass };
   } finally {
     sim.params.gravity = gravity;
+    sim.params.autoDt = autoDt;
   }
 }
 
@@ -158,4 +165,49 @@ export function formatBenchmark(rows: BenchRow[], substeps = 40): string {
   return [`benchmark (Jelly drop, 64³ grid, ${substeps} substeps/frame):`,
     ...rows.map((r) => `${r.particles.toLocaleString('en-US')} particles (ppc ${r.particlesPerCell}): ` +
       `${r.msPerSubstep.toFixed(3)} ms/substep, render ${r.msPerRender.toFixed(2)} ms -> ${r.fps.toFixed(0)} fps`)].join('\n');
+}
+
+export interface KernelProfile {
+  particles: number;
+  ms: { p2g: number; grid: number; g2p: number; substep: number };
+}
+
+/**
+ * Time of each kernel alone (many back-to-back dispatches of one pipeline),
+ * on the jelly-drop block after it has landed. Leaves the sim in a
+ * meaningless state: the caller reloads its scene afterwards.
+ */
+export async function profileKernels(sim: MPM3D, particlesPerCell = 2): Promise<KernelProfile> {
+  sim.clear();
+  const b = new ParticleBuilder(sim.dx, sim.params.rho, 7, particlesPerCell);
+  SCENES_3D[0].build(b);
+  sim.addParticles(b.build());
+  await run(sim, Math.round(0.5 / (sim.params.autoDt ? sim.stableDt() : sim.params.dt)));
+  const time = async (kernel: 'p2g' | 'grid' | 'g2p'): Promise<number> => {
+    const n = 1000;
+    const warm = sim.device.createCommandEncoder();
+    sim.encodeKernel(warm, kernel, 50);
+    sim.device.queue.submit([warm.finish()]);
+    await sim.device.queue.onSubmittedWorkDone();
+    const t0 = performance.now();
+    for (let i = 0; i < n; i += 100) {
+      const enc = sim.device.createCommandEncoder();
+      sim.encodeKernel(enc, kernel, 100);
+      sim.device.queue.submit([enc.finish()]);
+    }
+    await sim.device.queue.onSubmittedWorkDone();
+    return (performance.now() - t0) / n;
+  };
+  // Full substeps first, while the state is still physical.
+  const substep = await run(sim, 1000);
+  const g2p = await time('g2p');
+  const p2g = await time('p2g');
+  const grid = await time('grid');
+  return { particles: sim.count, ms: { p2g, grid, g2p, substep } };
+}
+
+export function formatProfile(p: KernelProfile): string {
+  const { p2g, grid, g2p, substep } = p.ms;
+  return `per-kernel (${p.particles.toLocaleString('en-US')} particles): P2G ${p2g.toFixed(3)} ms, ` +
+    `grid ${grid.toFixed(3)} ms, G2P ${g2p.toFixed(3)} ms; full substep ${substep.toFixed(3)} ms`;
 }

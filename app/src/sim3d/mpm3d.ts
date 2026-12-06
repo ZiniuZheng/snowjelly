@@ -15,8 +15,15 @@ import { MPM3D_WGSL, MPM3D_WORKGROUP, SIM_PARAMS_BYTES } from './mpm3d.wgsl';
 export interface SimParams3D {
   /** Grid cells per axis; dx = 1 / gridRes. Fixed at creation. */
   gridRes: number;
-  /** Substep size in seconds. */
+  /** Substep size in seconds. Overwritten every frame when autoDt is on. */
   dt: number;
+  /** Pick dt from the elastic wave speed: dt = cfl * dx / c (see stableDt). */
+  autoDt: boolean;
+  /**
+   * Fraction of dx / c to step. Measured on the jelly drop (E = 600): stable
+   * up to 1.27 dx / c, unstable at 1.45, so 0.8 leaves a 1.6x margin.
+   */
+  cfl: number;
   gravity: number;
   /** Rest density. Only E / rho matters for the motion. */
   rho: number;
@@ -38,6 +45,8 @@ export interface SimParams3D {
 export const DEFAULT_PARAMS_3D: SimParams3D = {
   gridRes: 64,
   dt: 2e-4,
+  autoDt: true,
+  cfl: 0.8,
   gravity: 9.8,
   rho: 1,
   friction: 0.4,
@@ -189,9 +198,27 @@ export class MPM3D {
     return 1e7 / (this.params.rho * this.dx ** 3);
   }
 
+  /**
+   * Largest substep the elastic wave speed allows: c = sqrt((lambda + 2 mu) / rho)
+   * for jelly and for unhardened snow. Hardened snow is stiffer, but its
+   * stress is bounded by the plastic clamp; the snowball scene stays stable
+   * up to 1.5e-3. Capped at 5e-4 so a 15 m/s throw moves under half a cell
+   * per substep.
+   */
+  stableDt(): number {
+    const p = this.params;
+    const wave = (E: number, nu: number): number => {
+      const [mu, la] = lame(E, nu);
+      return Math.sqrt((la + 2 * mu) / p.rho);
+    };
+    const c = Math.max(wave(p.jellyE, p.jellyNu), wave(p.snowE, p.snowNu));
+    return Math.min(5e-4, (p.cfl * this.dx) / c);
+  }
+
   /** Uploads parameters and collider state. Call once per frame before encode(). */
   writeParams(): void {
     const p = this.params;
+    if (p.autoDt) p.dt = this.stableDt();
     const f = new Float32Array(this.paramsData);
     const u = new Uint32Array(this.paramsData);
     const [jMu, jLa] = lame(p.jellyE, p.jellyNu);
@@ -234,6 +261,16 @@ export class MPM3D {
     }
     pass.end();
     this.time += substeps * this.params.dt;
+  }
+
+  /** Profiling only: records `n` dispatches of one kernel (state is not meaningful afterwards). */
+  encodeKernel(encoder: GPUCommandEncoder, kernel: 'p2g' | 'grid' | 'g2p', n: number): void {
+    const groups = kernel === 'grid' ? Math.ceil(this.N ** 3 / MPM3D_WORKGROUP) : Math.ceil(this.count / MPM3D_WORKGROUP);
+    const pass = encoder.beginComputePass({ label: `profile ${kernel}` });
+    pass.setBindGroup(0, this.bindGroup);
+    pass.setPipeline(this.pipelines[kernel]);
+    for (let i = 0; i < n; i++) pass.dispatchWorkgroups(groups);
+    pass.end();
   }
 
   /** Copies the particles back to the CPU (tests and diagnostics only; slow). */

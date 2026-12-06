@@ -17,7 +17,7 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
-- `http://localhost:5173/sim3d.html`: the 3D GPU simulator (three demo scenes, sliders, "run solver checks", "run benchmark").
+- `http://localhost:5173/sim3d.html`: the 3D GPU simulator (four demo scenes, real-time mode with automatic CFL time step, sliders, "run solver checks", "run benchmark").
 - `http://localhost:5173/cpu2d.html`: 2D CPU MLS-MPM reference with jelly. Drag on the canvas to push things; "save PNG" writes to `screenshots/`.
 - `http://localhost:5173/gpu.html`: WebGPU self-tests (particle layout, 3x3 SVD) and a static render.
 
@@ -35,7 +35,7 @@ app/                        Vite root
   src/gpu/renderer.ts       particle renderer: sphere impostors, orbit camera, walls, shadow map
   src/sim3d/mpm3d.wgsl.ts   3D MLS-MPM compute kernels (P2G, grid update, G2P, snow plasticity)
   src/sim3d/mpm3d.ts        solver host code: buffers, pipelines, parameters
-  src/sim3d/scenes3d.ts     particle seeding and the three demo scenes
+  src/sim3d/scenes3d.ts     particle seeding and the four demo scenes
   src/sim3d/checks.ts       solver checks and benchmark (numbers in docs/performance.md)
   src/sim2d/mpm2d.ts        2D CPU MLS-MPM solver (APIC, quadratic B-splines)
   src/sim2d/materials2d.ts  2D stress models (neo-Hookean, fixed corotated)

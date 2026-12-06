@@ -119,8 +119,8 @@ export const SCENES_3D: Scene3D[] = [
     // Interaction demo: shift+drag the sphere through a snow slab to carve it.
     name: 'Snow field + sphere',
     build: (b) => {
-      b.box([0.5, 0.1, 0.5], [0.6, 0.1, 0.6], S);
+      b.box([0.5, 0.09, 0.5], [0.5, 0.08, 0.5], S);
     },
-    collider: { center: [0.88, 0.14, 0.5], radius: 0.06 },
+    collider: { center: [0.85, 0.13, 0.5], radius: 0.06 },
   },
 ];
