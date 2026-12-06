@@ -16,7 +16,7 @@ import {
 } from '../common/particleFormat';
 import { describeAdapter, initWebGPU, resizeCanvasToDisplaySize } from './device';
 import { makeDemoParticles } from './demoParticles';
-import { SCENE_BACKGROUND, createParticleRenderer } from './renderer';
+import { createParticleRenderer } from './renderer';
 import { SVD3_WGSL } from './svd3.wgsl';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
@@ -46,7 +46,7 @@ async function main(): Promise<void> {
   const particleBuffer = createParticleGPUBuffer(device, particles);
   log(`particle buffer: ${PARTICLE_COUNT} particles x ${PARTICLE_STRIDE_BYTES} B = ${(particleBuffer.size / 1024).toFixed(0)} KB`);
   const renderer = await createParticleRenderer(device, format, particleBuffer, {
-    centerY: 0.18, height: 0.63, minWidth: 0.94,
+    camera: { target: [0.5, 0.18, 0.5], distance: 1.7 },
   });
   log(`<span class="ok">renderer: ${particles.count.toLocaleString('en-US')} particles · shaded sphere impostors</span>`);
 
@@ -54,22 +54,7 @@ async function main(): Promise<void> {
     resizeCanvasToDisplaySize(canvas);
     const encoder = device.createCommandEncoder();
     // --- compute passes (solver) go here ---
-    const pass = encoder.beginRenderPass({
-      colorAttachments: [{
-        view: context.getCurrentTexture().createView(),
-        clearValue: SCENE_BACKGROUND,
-        loadOp: 'clear',
-        storeOp: 'store',
-      }],
-      depthStencilAttachment: {
-        view: renderer.depthView(canvas.width, canvas.height),
-        depthClearValue: 1,
-        depthLoadOp: 'clear',
-        depthStoreOp: 'discard',
-      },
-    });
-    renderer.draw(pass, particles.count);
-    pass.end();
+    renderer.render(encoder, context.getCurrentTexture().createView(), canvas.width, canvas.height, particles.count);
     device.queue.submit([encoder.finish()]);
     requestAnimationFrame(renderFrame);
   }

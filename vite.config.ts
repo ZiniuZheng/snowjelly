@@ -20,6 +20,7 @@ export default defineConfig({
         main: resolve(repoRoot, 'app/index.html'),
         cpu2d: resolve(repoRoot, 'app/cpu2d.html'),
         gpu: resolve(repoRoot, 'app/gpu.html'),
+        sim3d: resolve(repoRoot, 'app/sim3d.html'),
       },
     },
   },
