@@ -1,0 +1,107 @@
+1
+00:00:00,300 --> 00:00:01,917
+Hi, we're team Snowjelly.
+
+2
+00:00:01,967 --> 00:00:05,250
+We simulate snow and jelly in real time,
+
+3
+00:00:05,300 --> 00:00:06,917
+right in the browser.
+
+4
+00:00:06,967 --> 00:00:12,750
+Everything you see is a 3D physics simulation running on the GPU through WebGPU,
+
+5
+00:00:12,800 --> 00:00:15,250
+with tens of thousands of particles.
+
+6
+00:00:16,300 --> 00:00:19,167
+We use the Material Point Method, MLS-MPM.
+
+7
+00:00:19,217 --> 00:00:23,333
+Each step, particles scatter mass and momentum onto a grid,
+
+8
+00:00:23,383 --> 00:00:25,833
+the grid applies forces and collisions,
+
+9
+00:00:25,883 --> 00:00:28,750
+and particles read their new velocities back.
+
+10
+00:00:28,800 --> 00:00:32,917
+Jelly is elastic, so it springs back to its shape,
+
+11
+00:00:32,967 --> 00:00:36,250
+which needs a three-by-three SVD on the GPU.
+
+12
+00:00:36,300 --> 00:00:40,833
+Snow is plastic: it packs under compression and crumbles under stretching.
+
+13
+00:00:43,300 --> 00:00:47,417
+For rendering, each particle is drawn as a sphere impostor:
+
+14
+00:00:47,467 --> 00:00:52,417
+a flat quad that shades like a sphere and writes correct depth.
+
+15
+00:00:52,467 --> 00:00:54,917
+A shadow map adds the shadows,
+
+16
+00:00:54,967 --> 00:01:00,333
+and you can orbit and zoom the camera freely while the simulation runs.
+
+17
+00:01:01,300 --> 00:01:02,500
+Everything is interactive.
+
+18
+00:01:02,550 --> 00:01:07,083
+Shift-drag the sphere and it plows a trench through the snow.
+
+19
+00:01:07,133 --> 00:01:10,833
+Press S to throw a snowball from the camera,
+
+20
+00:01:10,883 --> 00:01:14,167
+or J to drop a block of jelly.
+
+21
+00:01:14,217 --> 00:01:17,917
+Sliders change stiffness, hardening and friction while it runs,
+
+22
+00:01:17,967 --> 00:01:21,667
+and the time step adapts automatically to stay stable.
+
+23
+00:01:26,300 --> 00:01:27,917
+On a laptop GPU,
+
+24
+00:01:27,967 --> 00:01:33,333
+the simulation keeps up with real time up to about fifty-five thousand particles.
+
+25
+00:01:33,383 --> 00:01:38,333
+That's thirteen times faster per particle than our single-threaded 2D CPU version.
+
+26
+00:01:38,383 --> 00:01:41,667
+Try the live demo in Chrome or Edge.
+
+27
+00:01:41,717 --> 00:01:42,917
+Thanks for watching!

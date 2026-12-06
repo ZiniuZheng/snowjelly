@@ -1,0 +1,13 @@
+html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+body {
+  background: #0b1016; color: #e8eef5;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+}
+.s { color: #dce8f5; } .j { color: #f04a6e; }
+.muted { color: #8a9bb0; }
+h1 { font-size: 150px; font-weight: 700; margin: 0; letter-spacing: -2px; }
+h2 { font-size: 54px; font-weight: 600; margin: 0 0 60px; }
+.sub { font-size: 44px; margin: 10px 0 70px; color: #b8c6d6; }
+.names { font-size: 34px; }
+.course { font-size: 28px; margin-top: 22px; color: #8a9bb0; letter-spacing: 0.08em; text-transform: uppercase; }

@@ -5,3 +5,7 @@ screenshots/
 .DS_Store
 .vscode/
 .idea/
+video/clips/
+video/frames/
+video/out/
+video/audio-guide/
